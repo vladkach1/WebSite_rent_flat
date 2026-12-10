@@ -3,24 +3,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102542">
-  <title>Квартиры — Аренда квартир в Ростове-на-Дону</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.1.3/dist/css/bootstrap.min.css" integrity="sha384-MCw98/SFnGE8fJT3GXwEOngsV7Zt27NXFoaoApmYm81iuXoJ8ERdknLPMO" crossorigin="anonymous">
+  <meta name="theme-color" content="#10263e">
+  <title>Квартиры посуточно в Ростове-на-Дону — каталог RealtyCalendar</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="rc-page">
-    <a class="rc-back" href="index.html">&larr; На главную</a>
-    <div class="rc-intro">
-      <p class="rc-kicker">Коллекция апартаментов</p>
-      <h1>Выберите место для комфортного отдыха</h1>
-      <p>Посмотрите актуальный список квартир. Чтобы проверить свободные даты и перейти к бронированию, воспользуйтесь поиском.</p>
-      <a class="btn btn-light" href="booking.html">Подобрать квартиру по датам <span aria-hidden="true">&rarr;</span></a>
+  <header class="site-header">
+    <div class="site-width header-inner">
+      <a class="site-brand" href="index.html">
+        <span class="brand-name">Квартиры посуточно</span>
+        <span class="brand-city">Ростов-на-Дону</span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="index.html">Главная</a>
+        <a href="booking.html">Бронирование</a>
+        <a href="apartments.html" aria-current="page">Квартиры</a>
+        <a href="comment.html">Отзывы</a>
+      </nav>
+      <a class="header-phone" href="tel:+79061868978">
+        <img src="phone.svg" width="18" height="18" alt="">
+        <span>+7 (906) 186-89-78</span>
+      </a>
     </div>
-    <section class="rc-panel" aria-label="Список квартир">
+  </header>
+
+  <main class="site-width site-main">
+    <div class="page-hero">
+      <div class="hero-copy">
+        <h1>Квартиры</h1>
+        <p>Посмотрите фотографии, адреса и удобства. Свободные даты и стоимость можно проверить в RealtyCalendar.</p>
+        <div class="hero-actions">
+          <a class="button button-light" href="booking.html">Подобрать по датам</a>
+        </div>
+      </div>
+    </div>
+    <section class="surface widget-panel" aria-label="Список квартир">
       <div id="hr-widget"></div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="site-width footer-inner">
+      <div>
+        <p class="footer-title">Квартиры посуточно</p>
+        <p class="footer-city">Ростов-на-Дону</p>
+      </div>
+      <div class="footer-contacts" aria-label="Контакты">
+        <a href="tel:+79061868978">+7 (906) 186-89-78</a>
+        <a href="https://t.me/ani777777"><img src="telegram.svg" width="22" height="22" alt="">Telegram</a>
+        <a href="https://wa.me/79061868978"><img src="whatsapp.svg" width="22" height="22" alt="">WhatsApp</a>
+      </div>
+    </div>
+  </footer>
   <script type="module" src="https://homereserve.ru/widget.js"></script>
   <script type="module">
     window.homereserve.initWidgetList({"token":"l8UdTAWoJO"});
