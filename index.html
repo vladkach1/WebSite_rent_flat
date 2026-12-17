@@ -4,8 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10263e">
-  <title>Квартиры посуточно в Ростове-на-Дону</title>
+  <meta name="description" content="Квартиры посуточно в Ростове-на-Дону. Проверьте свободные даты и стоимость проживания и забронируйте напрямую, без комиссии Авито.">
+  <title>Квартиры посуточно в Ростове-на-Дону — бронирование без комиссии Авито</title>
   <link rel="stylesheet" href="style.css">
+  <script type="module" src="contact.js"></script>
+  <script type="module" src="booking.js"></script>
+  <script src="review-preview.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -31,13 +35,44 @@
     <section class="page-hero home-hero">
       <div class="hero-copy">
         <h1>Квартиры посуточно в Ростове-на-Дону</h1>
-        <p>Уютные квартиры для поездок вдвоём, с семьёй или компанией до 8 человек.</p>
+        <p class="home-value"><strong>Напрямую дешевле.</strong> В цену на сайте не входит комиссия Авито.</p>
         <div class="hero-actions">
-          <a class="button button-light" href="booking.html">Проверить даты</a>
-          <a class="button button-on-dark" href="apartments.html">Посмотреть квартиры</a>
+          <a class="button button-light" href="#date-search" data-date-jump>Найти квартиру на мои даты</a>
+          <a class="button button-on-dark" href="apartments.html">Смотреть все квартиры</a>
         </div>
       </div>
-      <img class="hero-photo" src="main.jpeg" alt="" width="1061" height="795" fetchpriority="high">
+      <img class="hero-photo" src="main.jpeg" alt="Светлая спальня с двуспальной кроватью и картинами с цветами" width="1086" height="1448" fetchpriority="high">
+    </section>
+
+    <section class="surface widget-panel search-panel" id="date-search" aria-labelledby="date-search-title" tabindex="-1">
+      <div class="search-panel-heading">
+        <div>
+          <h2 id="date-search-title">Проверьте свободные даты</h2>
+          <p>Выберите даты и число гостей, чтобы увидеть стоимость за весь период.</p>
+        </div>
+        <button type="button" class="text-link" data-contact aria-haspopup="dialog">Связаться</button>
+      </div>
+      <p class="widget-status" role="status" hidden></p>
+      <div id="hr-widget" data-booking-widget="search"></div>
+      <noscript><p>Чтобы увидеть свободные даты, включите JavaScript или <a href="tel:+79061868978">позвоните нам</a>.</p></noscript>
+      <p class="widget-alternatives">
+        <a href="tel:+79061868978">Уточнить по телефону</a>
+      </p>
+    </section>
+
+    <section class="history-section" id="apartment-history" aria-label="Ваши квартиры" hidden>
+      <div class="history-tabs" role="tablist" aria-label="Списки квартир">
+        <button type="button" role="tab" id="recent-tab" aria-controls="recent-panel" aria-selected="true">Вы смотрели</button>
+        <button type="button" role="tab" id="saved-tab" aria-controls="saved-panel" aria-selected="false" tabindex="-1">Сохранённые квартиры</button>
+      </div>
+      <div id="recent-panel" role="tabpanel" aria-labelledby="recent-tab">
+        <div class="history-grid"></div>
+        <p class="history-empty">Здесь появятся квартиры, которые вы откроете в каталоге или поиске.</p>
+      </div>
+      <div id="saved-panel" role="tabpanel" aria-labelledby="saved-tab" hidden>
+        <div class="history-grid"></div>
+        <p class="history-empty">Чтобы вернуться к квартире позже, нажмите «Сохранить квартиру» в её карточке.</p>
+      </div>
     </section>
 
     <section class="amenities" aria-labelledby="amenities-title">
@@ -57,6 +92,43 @@
         </li>
       </ul>
     </section>
+
+    <section class="home-reviews" id="home-reviews" aria-labelledby="home-reviews-title" hidden>
+      <div class="section-heading">
+        <h2 id="home-reviews-title">Последние отзывы гостей</h2>
+        <a class="text-link" href="comment.html">Все отзывы</a>
+      </div>
+      <div class="home-review-grid" id="home-review-list"></div>
+    </section>
+
+    <section class="booking-questions" aria-labelledby="questions-title">
+      <h2 id="questions-title">Перед бронированием</h2>
+      <div class="question-list">
+        <details class="surface booking-question">
+          <summary>Почему на сайте дешевле?</summary>
+          <p>Вы бронируете напрямую у нас. В цену на сайте не входит комиссия Авито. <a class="text-link" href="#date-search" data-date-jump>Проверьте стоимость</a> для ваших дат и количества гостей.</p>
+        </details>
+        <details class="surface booking-question">
+          <summary>Где посмотреть условия заселения и оплаты?</summary>
+          <p>Откройте карточку квартиры и проверьте условия для выбранных дат. Если нужно уточнить залог, время заезда или порядок отмены, <button type="button" class="text-link" data-contact aria-haspopup="dialog">свяжитесь с нами</button> перед оформлением.</p>
+        </details>
+        <details class="surface booking-question">
+          <summary>Что делать, если на мои даты нет вариантов?</summary>
+          <p>Попробуйте сдвинуть даты или <a class="text-link" href="tel:+79061868978">позвоните нам</a>. Подскажем, какие квартиры могут подойти для вашей поездки.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="surface booking-help" aria-labelledby="booking-help-title">
+      <div>
+        <h2 id="booking-help-title">Хотите уточнить детали?</h2>
+        <p>Спросите про конкретную квартиру, заселение или условия бронирования.</p>
+      </div>
+      <div class="contact-actions">
+        <button type="button" class="button button-primary" data-contact aria-haspopup="dialog">Связаться</button>
+        <a class="button button-outline" href="tel:+79061868978">Позвонить</a>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -67,9 +139,17 @@
       </div>
       <div class="footer-contacts" aria-label="Контакты">
         <a href="tel:+79061868978">+7 (906) 186-89-78</a>
+        <a href="https://max.ru/u/f9LHodD0cOIvoSHazfxsOThUctEr0We9afsKjg6Q_576GYKLmIl36GZqSH8" target="_blank" rel="noopener"><img src="max.svg" width="22" height="22" alt="">MAX</a>
         <a href="https://t.me/ani777777"><img src="telegram.svg" width="22" height="22" alt="">Telegram</a>
         <a href="https://wa.me/79061868978"><img src="whatsapp.svg" width="22" height="22" alt="">WhatsApp</a>
       </div>
+    </div>
+    <div class="site-width footer-developer" role="group" aria-labelledby="developer-title">
+      <strong id="developer-title">Заказать сайт у Владислава</strong>
+      <a href="tel:+79281837153">+7 (928) 183-71-53</a>
+      <a href="https://max.ru/u/f9LHodD0cOKps4UePISpc6gZflUkeMDGULhl961adK0Uvc1D_n4zxxkDR1o" target="_blank" rel="noopener" aria-label="MAX Владислава"><img src="max.svg" width="18" height="18" alt="">MAX</a>
+      <a href="https://t.me/vlad_pash" target="_blank" rel="noopener" aria-label="Telegram Владислава"><img src="telegram.svg" width="18" height="18" alt="">Telegram</a>
+      <a href="https://wa.me/79281837153" target="_blank" rel="noopener" aria-label="WhatsApp Владислава"><img src="whatsapp.svg" width="18" height="18" alt="">WhatsApp</a>
     </div>
   </footer>
 </body>

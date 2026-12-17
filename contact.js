@@ -1,0 +1,37 @@
+const dialog = document.createElement('dialog');
+dialog.className = 'surface contact-dialog';
+dialog.setAttribute('aria-labelledby', 'contact-title');
+dialog.innerHTML = `
+  <div class="contact-panel">
+    <div class="contact-heading">
+      <h2 id="contact-title">Как вам удобнее?</h2>
+      <button type="button" class="contact-close" aria-label="Закрыть">×</button>
+    </div>
+    <a class="contact-option" href="https://max.ru/u/f9LHodD0cOIvoSHazfxsOThUctEr0We9afsKjg6Q_576GYKLmIl36GZqSH8" target="_blank" rel="noopener">
+      <img src="max.svg" alt="" width="36" height="36">
+      MAX
+    </a>
+    <a class="contact-option" href="https://t.me/ani777777" target="_blank" rel="noopener">
+      <img src="telegram.svg" alt="" width="36" height="36">
+      Telegram
+    </a>
+    <a class="contact-option" href="https://wa.me/79061868978" target="_blank" rel="noopener">
+      <img src="whatsapp.svg" alt="" width="36" height="36">
+      WhatsApp
+    </a>
+    <a class="contact-option" href="tel:+79061868978">
+      <img src="phone.svg" alt="" width="36" height="36">
+      <span>Позвонить<small>+7 (906) 186-89-78</small></span>
+    </a>
+  </div>
+`;
+document.body.append(dialog);
+
+for (const button of document.querySelectorAll('[data-contact]')) {
+  button.addEventListener('click', () => dialog.showModal());
+}
+
+dialog.querySelector('.contact-close').addEventListener('click', () => dialog.close());
+dialog.addEventListener('click', (event) => {
+  if (event.target === dialog) dialog.close();
+});

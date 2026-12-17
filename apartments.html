@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10263e">
+  <meta name="description" content="Каталог квартир посуточно в Ростове-на-Дону. Фотографии, адреса, удобства и прямое бронирование на ваши даты.">
   <title>Квартиры посуточно в Ростове-на-Дону — каталог RealtyCalendar</title>
   <link rel="stylesheet" href="style.css">
+  <script type="module" src="contact.js"></script>
+  <script type="module" src="booking.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -31,14 +34,17 @@
     <div class="page-hero">
       <div class="hero-copy">
         <h1>Квартиры</h1>
-        <p>Посмотрите фотографии, адреса и удобства. Свободные даты и стоимость можно проверить в RealtyCalendar.</p>
+        <p>Сравните квартиры по фотографиям, расположению и удобствам. Откройте карточку, чтобы проверить даты, сохранить квартиру или поделиться ссылкой.</p>
         <div class="hero-actions">
-          <a class="button button-light" href="booking.html">Подобрать по датам</a>
+          <a class="button button-light" href="booking.html#date-search">Подобрать по датам</a>
+          <button type="button" class="button button-on-dark" data-contact aria-haspopup="dialog">Связаться</button>
         </div>
       </div>
     </div>
     <section class="surface widget-panel" aria-label="Список квартир">
-      <div id="hr-widget"></div>
+      <p class="widget-status" role="status" hidden></p>
+      <div id="hr-widget" data-booking-widget="list"></div>
+      <noscript><p>Чтобы открыть каталог, включите JavaScript или <a href="tel:+79061868978">позвоните нам</a>.</p></noscript>
     </section>
   </main>
 
@@ -50,14 +56,18 @@
       </div>
       <div class="footer-contacts" aria-label="Контакты">
         <a href="tel:+79061868978">+7 (906) 186-89-78</a>
+        <a href="https://max.ru/u/f9LHodD0cOIvoSHazfxsOThUctEr0We9afsKjg6Q_576GYKLmIl36GZqSH8" target="_blank" rel="noopener"><img src="max.svg" width="22" height="22" alt="">MAX</a>
         <a href="https://t.me/ani777777"><img src="telegram.svg" width="22" height="22" alt="">Telegram</a>
         <a href="https://wa.me/79061868978"><img src="whatsapp.svg" width="22" height="22" alt="">WhatsApp</a>
       </div>
     </div>
+    <div class="site-width footer-developer" role="group" aria-labelledby="developer-title">
+      <strong id="developer-title">Заказать сайт у Владислава</strong>
+      <a href="tel:+79281837153">+7 (928) 183-71-53</a>
+      <a href="https://max.ru/u/f9LHodD0cOKps4UePISpc6gZflUkeMDGULhl961adK0Uvc1D_n4zxxkDR1o" target="_blank" rel="noopener" aria-label="MAX Владислава"><img src="max.svg" width="18" height="18" alt="">MAX</a>
+      <a href="https://t.me/vlad_pash" target="_blank" rel="noopener" aria-label="Telegram Владислава"><img src="telegram.svg" width="18" height="18" alt="">Telegram</a>
+      <a href="https://wa.me/79281837153" target="_blank" rel="noopener" aria-label="WhatsApp Владислава"><img src="whatsapp.svg" width="18" height="18" alt="">WhatsApp</a>
+    </div>
   </footer>
-  <script type="module" src="https://homereserve.ru/widget.js"></script>
-  <script type="module">
-    window.homereserve.initWidgetList({"token":"l8UdTAWoJO"});
-  </script>
 </body>
 </html>

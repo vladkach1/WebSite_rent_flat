@@ -36,6 +36,7 @@ const insertReview = db.prepare(`
 `);
 
 const clients = new Set();
+const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'contact.js', 'reviews.js', 'review-preview.js']);
 const mimeTypes = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
@@ -150,7 +151,7 @@ async function servePage(request, response, pathname) {
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   const extension = name.split('.').at(-1);
   const publicFile = /^[a-z\d_-]+\.(?:html|css|jpeg|svg)$/i.test(name)
-    || name === 'reviews.js';
+    || publicScripts.has(name);
   if (!publicFile) {
     response.writeHead(404).end();
     return;
