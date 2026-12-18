@@ -1,5 +1,7 @@
-import { initializeApartmentHistory } from './apartment-history.js';
-import { bookingToken } from './booking-calendar.js';
+import './apartment-history.js';
+import './booking-calendar.js';
+import './booking-options.js';
+import { bookingToken, rememberedTrip, tripQuery } from './stay.js';
 
 const mount = document.querySelector('[data-booking-widget]');
 const panel = mount.closest('.widget-panel');
@@ -66,7 +68,11 @@ if (search) {
   }
 }
 
-initializeApartmentHistory();
+// Параметры явной ссылки на поиск или квартиру всегда важнее истории.
+if (search && (!location.hash || location.hash === '#/')) {
+  const trip = rememberedTrip();
+  if (trip) history.replaceState(history.state, '', '#/' + tripQuery(trip));
+}
 
 function showStatus(message) {
   status.textContent = message;

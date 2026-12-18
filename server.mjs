@@ -36,7 +36,7 @@ const insertReview = db.prepare(`
 `);
 
 const clients = new Set();
-const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'contact.js', 'reviews.js', 'review-preview.js']);
+const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'stay.js', 'booking-options.js', 'contact.js', 'reviews.js', 'review-preview.js']);
 const mimeTypes = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',

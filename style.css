@@ -95,6 +95,22 @@ body {
 
 .header-phone:hover { background: #f0eee8; }
 .header-phone img, .footer-contacts img { display: block; }
+.header-tools, .saved-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.saved-shortcut {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: #f7e8e4;
+    color: #962e41;
+    text-decoration: none;
+    font-weight: 700;
+}
+.saved-shortcut svg { fill: currentColor; }
+.saved-shortcut:hover { background: #f3d9d4; }
 
 .site-main {
     flex-grow: 1;
@@ -231,7 +247,35 @@ body {
     min-width: 0;
 }
 
-.history-section { margin-top: clamp(24px, 4vw, 38px); }
+.return-panel {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 22px;
+    align-items: center;
+    padding: 18px 58px 18px 22px;
+    margin-bottom: 18px;
+    border-left: 4px solid #ba8c57;
+}
+.return-panel > div { margin-right: auto; }
+.return-panel h2 { margin: 0; font: 400 1.65rem/1.2 var(--heading); }
+.return-panel p { margin: 4px 0 0; color: var(--muted); }
+.clear-trip {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 40px;
+    height: 40px;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    font-size: 1.45rem;
+    cursor: pointer;
+}
+.history-section { margin-top: clamp(24px, 4vw, 38px); scroll-margin-top: 16px; }
+.history-cover { display: block; }
+.history-rate { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+.history-rate:empty { display: none; }
 .history-tabs {
     display: flex;
     gap: clamp(12px, 3vw, 28px);
@@ -332,6 +376,88 @@ body {
 }
 
 #hr-widget { min-height: 68px; }
+:is(#hr-widget, #hr-modal) .hotel-card { position: relative; }
+:is(#hr-widget, #hr-modal) .save-heart {
+    position: absolute;
+    grid-area: 1 / 1;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    background: white;
+    color: var(--navy);
+    border: 1px solid #0001;
+    box-shadow: 0 2px 8px #0002;
+    cursor: pointer;
+}
+.save-heart svg { fill: none; }
+.save-heart[aria-pressed="true"] svg { color: #b03149; fill: currentColor; }
+.save-heart:focus-visible { outline: 3px solid #337394; }
+@media (prefers-reduced-motion: no-preference) {
+    .save-heart:active svg { transform: scale(.85); }
+    .save-heart svg { transition: transform .16s ease; }
+}
+#hr-modal .stay-deposit {
+    font: 600 14px/1.4 system-ui, sans-serif;
+    margin: 10px 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #f8f2e9;
+    color: #664a29;
+}
+#hr-modal .stay-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px;
+    margin: 12px 0;
+    background: #edf3f7;
+    border-radius: 12px;
+    color: var(--navy);
+    font: 15px/1.45 system-ui, sans-serif;
+}
+#hr-modal .stay-options strong { width: 100%; }
+#hr-modal .stay-options a, .vanilla-calendar .stay-conflict button {
+    font: 600 14px/1.4 system-ui, sans-serif;
+    color: var(--navy);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+#hr-modal .stay-options a:not([href^="https:"]) {
+    order: 1;
+    background: var(--navy);
+    color: white;
+    text-decoration: none;
+    padding: 11px 14px;
+    border-radius: 9px;
+}
+#hr-modal .stay-options a[href^="https:"] { order: 2; padding-block: 10px; }
+#hr-modal [data-date-error] :is(.hotel-detail__right, .hotel-detail__fixed, .basket-page__fixed, .js-form-submit-button) {
+    display: none !important;
+}
+.vanilla-calendar.vanilla-calendar_to-input button[data-checkout] {
+    pointer-events: auto !important;
+    cursor: pointer !important;
+}
+.vanilla-calendar .stay-conflict {
+    color: #962033;
+    margin-top: 6px;
+    font: 500 14px/1.4 system-ui, sans-serif;
+}
+.vanilla-calendar .stay-conflict button {
+    background: transparent;
+    border: 0;
+    padding: 6px 0;
+}
 
 /* Более ранние даты можно выбрать для переноса заезда. */
 .vanilla-calendar [data-earlier-month] { visibility: visible !important; }
@@ -685,7 +811,25 @@ html:has(.contact-dialog[open]) { overflow: hidden; }
     .site-main { padding-block: 18px 34px; }
     .brand-name { font-size: 1.03rem; }
     .header-phone { font-size: .82rem; padding-inline: .45rem; }
-    .header-phone img { display: none; }
+    .header-tools { gap: 4px; }
+    .header-tools:has(.saved-shortcut:not([hidden])) .header-phone { min-width: 44px; }
+    .header-tools:has(.saved-shortcut:not([hidden])) .header-phone span,
+    .header-tools:has(.saved-shortcut[hidden]) .header-phone img { display: none; }
+    .return-panel { padding: 16px; gap: 12px; }
+    .return-panel > div { width: 100%; padding-right: 22px; }
+    .return-panel .button { width: 100%; }
+    .return-panel .text-link { margin: 0 auto; }
+    #hr-modal .hotel-detail .inputs input[placeholder="Выберите дату"] {
+        font-size: 14px !important;
+    }
+    :is(#hr-widget, #hr-modal) .hotel-card .hotel-info__params {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+    :is(#hr-widget, #hr-modal) .hotel-card .hotel-info__params-item {
+        max-width: 100% !important;
+        flex: 0 0 auto !important;
+    }
     .site-nav a { font-size: .8rem; }
     .home-hero, .amenities-grid, .reviews-layout { grid-template-columns: minmax(0, 1fr); }
     .home-hero { background: var(--navy); }
@@ -713,6 +857,10 @@ html:has(.contact-dialog[open]) { overflow: hidden; }
     .footer-inner { flex-direction: column; align-items: flex-start; }
     .footer-developer { column-gap: 12px; padding-top: 20px; }
     .footer-developer a[href^="tel:"] { flex-basis: 100%; justify-content: center; }
+}
+@media (max-width: 360px) {
+    .site-nav { gap: 0; }
+    .site-nav a { padding-inline: .12rem; font-size: .76rem; }
 }
 
 @media (max-width: 620px) and (max-height: 700px) {

@@ -32,6 +32,15 @@
   </header>
 
   <main class="site-width site-main">
+    <section class="surface return-panel" aria-label="Быстрый доступ" hidden>
+      <div>
+        <h2>С возвращением!</h2>
+        <p data-trip-description></p>
+      </div>
+      <a class="button button-primary" data-continue></a>
+      <button class="text-link" type="button" data-history-jump></button>
+      <button class="clear-trip" type="button" aria-label="Забыть даты и количество гостей" title="Забыть даты и количество гостей">×</button>
+    </section>
     <section class="page-hero home-hero">
       <div class="hero-copy">
         <h1>Квартиры посуточно в Ростове-на-Дону</h1>
@@ -63,7 +72,7 @@
     <section class="history-section" id="apartment-history" aria-label="Ваши квартиры" hidden>
       <div class="history-tabs" role="tablist" aria-label="Списки квартир">
         <button type="button" role="tab" id="recent-tab" aria-controls="recent-panel" aria-selected="true">Вы смотрели</button>
-        <button type="button" role="tab" id="saved-tab" aria-controls="saved-panel" aria-selected="false" tabindex="-1">Сохранённые квартиры</button>
+        <button type="button" role="tab" id="saved-tab" aria-controls="saved-panel" aria-selected="false" tabindex="-1">Сохранённые квартиры <span data-saved-count></span></button>
       </div>
       <div id="recent-panel" role="tabpanel" aria-labelledby="recent-tab">
         <div class="history-grid"></div>

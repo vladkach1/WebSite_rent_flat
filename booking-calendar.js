@@ -1,4 +1,4 @@
-export const bookingToken = 'l8UdTAWoJO';
+import { formatDay, nightCount, shift, today, widgetData } from './stay.js';
 
 // RealtyCalendar создаёт календарь вне контейнера виджета и перерисовывает
 // его при каждом выборе. Даты в data-calendar-day имеют формат ГГГГ-ММ-ДД.
@@ -6,7 +6,6 @@ const calendarSelector = '.vanilla-calendar_to-input';
 const daySelector = 'button[data-calendar-day]';
 const disabledClass = 'vanilla-calendar-day__btn_disabled';
 const clearSelector = '.vanilla-calendar-info__clear';
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
 const availability = new WeakMap();
 const periods = new WeakMap();
 const visibleRules = new WeakMap();
@@ -35,13 +34,15 @@ function selection(calendar) {
 
 // По одному только disabled нельзя узнать, занята ли ночь. Виджет
 // блокирует также прошедшие дни и все даты до выбранного заезда.
-function rulesForGrid(calendar, days, today) {
+function rulesForGrid(calendar, days, earliest, period) {
   const context = apartmentContext();
   if (!context || !days.length) return;
   const first = days[0].dataset.calendarDay;
-  const start = first < today ? today : first;
-  const end = days[days.length - 1].dataset.calendarDay;
-  if (end < start) return;
+  const last = days[days.length - 1].dataset.calendarDay;
+  const begin = period.start < first && period.start >= earliest ? period.start : first;
+  const start = begin < earliest ? earliest : begin;
+  const end = period.end > last ? period.end : last;
+  if (end < start || end > shift(start, 366)) return;
   const key = JSON.stringify([context, start, end]);
   const current = visibleRules.get(calendar);
   if (current?.key === key) return current.days;
@@ -50,9 +51,10 @@ function rulesForGrid(calendar, days, today) {
   // месяц повторно и не переносим ответ на другую квартиру или месяц.
   const grid = { key };
   visibleRules.set(calendar, grid);
-  loadCalendar(context, start, end).then(rows => {
+  grid.ready = loadCalendar(context, start, end).then(rows => {
     if (!rows || !calendar.isConnected || visibleRules.get(calendar) !== grid) return;
     grid.days = new Map(rows.map(row => [row.date, row]));
+    grid.blocked = rows.filter(row => row.available === false).map(row => row.date).sort();
     refreshCalendar(calendar);
   });
 }
@@ -73,15 +75,17 @@ function refreshCalendar(calendar) {
     visibleRules.delete(calendar);
     return;
   }
-  const { start } = selection(calendar);
+  const period = selection(calendar);
+  const { start } = period;
   if (!calendar.querySelector(clearSelector)) return;
   const choosingStart = !start && !calendar.querySelector('.vanilla-calendar-day__btn_selected');
   const days = calendar.querySelectorAll(daySelector);
   const dates = availability.get(calendar) ?? new Map();
   availability.set(calendar, dates);
-  const earliest = today.format(new Date());
+  const earliest = today();
   const priced = calendar.querySelector('.vanilla-calendar-day__popup');
-  const rules = rulesForGrid(calendar, days, earliest);
+  const rules = rulesForGrid(calendar, days, earliest, period);
+  const firstBusyNight = start && visibleRules.get(calendar)?.blocked?.find(date => date >= start);
   const prev = calendar.querySelector('[data-calendar-arrow="prev"]');
   prev?.toggleAttribute('data-earlier-month', !!start &&
     days[0]?.dataset.calendarDay.slice(0, 7) > earliest.slice(0, 7));
@@ -92,8 +96,11 @@ function refreshCalendar(calendar) {
     const price = day.parentElement.querySelector('.vanilla-calendar-text');
     const rule = rules?.get(date);
     const busy = rule?.available === false || (!rule && date >= earliest && priced && disabled && !price);
-    const departureOnly = rule?.available && rule.closed_on_arrival && !rule.closed_on_departure;
-    markDay(day, busy ? 'Занято' : departureOnly ? 'Только выезд' : undefined);
+    // В день следующего заселения утренний выезд может быть разрешён.
+    const checkout = date === firstBusyNight && date > start && rule?.closed_on_departure === false;
+    const departureOnly = checkout || (rule?.available && rule.closed_on_arrival && !rule.closed_on_departure);
+    markDay(day, departureOnly ? 'Только выезд' : busy ? 'Занято' : undefined);
+    day.toggleAttribute('data-checkout', !!checkout);
     if (choosingStart && !price?.classList.contains('vanilla-calendar-text_loading')) {
       dates.set(date, !disabled);
     }
@@ -101,7 +108,7 @@ function refreshCalendar(calendar) {
     const earlier = start && date >= earliest && date < start && available && !day.disabled &&
       !busy && !rule?.closed_on_arrival;
     day.toggleAttribute('data-earlier-arrival', !!earlier);
-    if (disabled) day.tabIndex = earlier ? 0 : -1;
+    if (disabled) day.tabIndex = earlier || checkout ? 0 : -1;
   }
 }
 
@@ -109,7 +116,7 @@ function refreshCalendar(calendar) {
 // минимального срока и расчёт цены остались у RealtyCalendar.
 function chooseDay(calendar, date) {
   const day = calendar.querySelector(`button[data-calendar-day="${date}"]`);
-  if (!day || day.disabled || day.classList.contains(disabledClass)) return false;
+  if (!day || day.disabled || (day.classList.contains(disabledClass) && !day.hasAttribute('data-checkout'))) return false;
   day.click();
   return true;
 }
@@ -146,6 +153,27 @@ async function selectDate(calendar, date) {
   return false;
 }
 
+function showConflict(calendar, message, newStart) {
+  const footer = calendar.querySelector('.vanilla-calendar-footer');
+  if (!footer) return;
+  footer.querySelector('.stay-conflict')?.remove();
+  const notice = document.createElement('div');
+  notice.className = 'stay-conflict';
+  notice.setAttribute('role', 'alert');
+  notice.textContent = message;
+  if (newStart) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Заехать ' + formatDay(newStart);
+    button.addEventListener('click', async () => {
+      calendar.querySelector(clearSelector)?.click();
+      await selectDate(calendar, newStart);
+    });
+    notice.append(' ', button);
+  }
+  footer.append(notice);
+}
+
 document.addEventListener('click', async (event) => {
   const calendar = event.target.closest?.(calendarSelector);
   if (!calendar) return;
@@ -162,10 +190,35 @@ document.addEventListener('click', async (event) => {
   const clear = calendar.querySelector(clearSelector);
   const { start, end } = selection(calendar);
   const date = day.dataset.calendarDay;
-  if (!clear || !start) return;
+  if (!clear) return;
+  const grid = visibleRules.get(calendar);
+  const rule = grid?.days?.get(date);
+  const isCheckout = day.hasAttribute('data-checkout');
+  const arrival = !start || date < start;
+  const begin = arrival ? date : start;
+  const finish = arrival ? end : date;
+  const blocked = grid?.blocked?.find(d => d >= begin && d < finish);
+  const stop = message => {
+    event.preventDefault();
+    event.stopPropagation();
+    showConflict(calendar, message, rule?.available && !rule.closed_on_arrival ? date : null);
+  };
+  if (arrival && rule?.closed_on_arrival) {
+    stop(`${formatDay(date)} заезд невозможен. Выберите другой день.`);
+    return;
+  }
+  if (blocked) {
+    stop(`Ночь с ${formatDay(blocked)} на ${formatDay(shift(blocked, 1))} занята. Измените даты.`);
+    return;
+  }
+  if (start && date > start && rule?.closed_on_departure) {
+    stop(`${formatDay(date)} выезд невозможен. Выберите другой день.`);
+    return;
+  }
+  if (!start) return;
 
   const changeArrival = date < start && day.hasAttribute('data-earlier-arrival');
-  const changeDeparture = end && date > start && !day.classList.contains(disabledClass);
+  const changeDeparture = end && date > start && (!day.classList.contains(disabledClass) || isCheckout);
   if (!changeArrival && !changeDeparture) return;
 
   event.preventDefault();
@@ -189,10 +242,6 @@ document.addEventListener('click', async (event) => {
   }
 }, true);
 
-const displayDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const formatDay = date => displayDate.format(new Date(date));
-const nightForms = { one: 'ночь', few: 'ночи', many: 'ночей' };
-const plurals = new Intl.PluralRules('ru');
 const dayMs = 86400000;
 
 function dateReason(calendar, start, end) {
@@ -218,7 +267,7 @@ function dateReason(calendar, start, end) {
   const min = Number(arrival?.min_stay);
   if (arrival?.available && !arrival.closed_on_arrival && Number.isSafeInteger(min) &&
       min > (Date.parse(end) - Date.parse(start)) / dayMs) {
-    reasons.push(`При заезде ${formatDay(start)} минимум ${min} ${nightForms[plurals.select(min)]}.`);
+    reasons.push(`При заезде ${formatDay(start)} минимум ${nightCount(min)}.`);
   }
   return reasons.join(' ');
 }
@@ -239,14 +288,7 @@ function apartmentContext() {
 
 async function loadCalendar({ apartment_id, guests }, start, end) {
   try {
-    const response = await fetch(`https://realtycalendar.ru/v2/widget/${bookingToken}/calendar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apartment_id, begin_date: start, end_date: end, guests }),
-      signal: AbortSignal.timeout(6000)
-    });
-    if (!response.ok) return;
-    const { calendar } = await response.json();
+    const { calendar } = await widgetData('calendar', { apartment_id, begin_date: start, end_date: end, guests });
     if (Array.isArray(calendar)) return calendar;
   } catch {
     // При сбое остаются данные и проверка самого виджета.
@@ -273,7 +315,7 @@ const unavailableDates = /^(?:(?:эти|выбранные|указанные)\s
 const minimumStay = /^Длительность брони меньше минимальной[.!]?$/i;
 
 function explainDateError(node) {
-  if (!node.isConnected || !/даты|объект распродан|длительность брони/i.test(node.textContent)) return;
+  if (!node.isConnected || !/даты|объект распродан|длительность брони|бронирование (минимум|доступно)/i.test(node.textContent)) return;
   if (node.nodeType === Node.ELEMENT_NODE) {
     const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) explainDateError(texts.currentNode);
@@ -282,7 +324,10 @@ function explainDateError(node) {
   if (node.nodeType !== Node.TEXT_NODE ||
       !node.parentElement?.closest('#hr-modal, #hr-widget, .vanilla-calendar_to-input')) return;
   const message = node.data.trim();
-  if (unavailableDates.test(message) || minimumStay.test(message)) {
+  const minimum = message.match(/^Бронирование (?:минимум на|доступно от) (\d+) (?:дня|дней|день|суток)\.*$/i);
+  if (minimum) {
+    node.data = 'Минимум ' + nightCount(Number(minimum[1]));
+  } else if (unavailableDates.test(message) || minimumStay.test(message)) {
     node.data = minimumStay.test(message)
       ? 'Срок проживания меньше минимального. Выберите более позднюю дату выезда.'
       : 'Квартиру нельзя забронировать на весь выбранный период. Попробуйте изменить дату заезда или выезда.';

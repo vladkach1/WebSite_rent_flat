@@ -1,3 +1,6 @@
+import { apartments, count, currentTrip, nightCount, nights, range, rememberedTrip,
+  rememberTrip, rubles, searchUrl, total, tripQuery } from './stay.js';
+
 const storageKey = 'rent-flat.apartments.v1';
 const validId = /^[1-9]\d{0,14}$/;
 const emptyHistory = () => ({ saved: [], recent: [] });
@@ -43,9 +46,10 @@ function readHistory() {
   }
 }
 
-function apartmentUrl(id) {
+function apartmentUrl(id, trip, calendar = false) {
   const url = new URL('apartments.html', document.baseURI);
-  url.hash = `/detail/${id}`;
+  if (calendar) url.searchParams.set('calendar', '1');
+  url.hash = `/detail/${id}` + tripQuery(trip);
   return url.href;
 }
 
@@ -60,26 +64,30 @@ function element(tag, className, text) {
   return node;
 }
 
-function makeCard(entry, saved) {
+function makeCard(entry, saved, trip) {
   const card = element('article', 'surface history-card');
+  const url = apartmentUrl(entry.id, trip);
   if (entry.photo) {
+    const cover = element('a', 'history-cover');
+    cover.href = url;
+    cover.setAttribute('aria-label', entry.title);
     const photo = element('img', 'history-card-photo');
     photo.src = entry.photo;
     photo.alt = '';
     photo.loading = 'lazy';
     photo.referrerPolicy = 'no-referrer';
-    card.append(photo);
+    cover.append(photo);
+    card.append(cover);
   }
 
   const body = element('div', 'history-card-body');
-  const url = apartmentUrl(entry.id);
   const title = element('h3');
   const titleLink = element('a', 'history-card-title', entry.title);
   titleLink.href = url;
   title.append(titleLink);
   const actions = element('div', 'history-card-actions');
   const link = element('a', 'text-link', 'Проверить даты');
-  link.href = url;
+  link.href = apartmentUrl(entry.id, trip, true);
   link.setAttribute('aria-label', `Проверить даты: ${entry.title}`);
   actions.append(link);
   if (saved) {
@@ -89,7 +97,17 @@ function makeCard(entry, saved) {
     remove.setAttribute('aria-label', `Убрать из сохранённых: ${entry.title}`);
     actions.append(remove);
   }
-  body.append(title, actions);
+  const rate = element('p', 'history-rate');
+  apartments(trip).then(rows => {
+    const flat = rows?.find(row => String(row.id) === entry.id);
+    if (!flat || !rate.isConnected) return;
+    const amount = total(flat);
+    if (amount) {
+      rate.textContent = trip ? `${rubles(amount)} за ${nightCount(nights(trip))} · ${range(trip)}` : `от ${rubles(amount)} за ночь`;
+    } else if (trip && flat.min_stay) rate.textContent = 'Минимум ' + nightCount(flat.min_stay);
+    else if (trip && flat.availability === 'unavailable') rate.textContent = 'Занято · ' + range(trip);
+  });
+  body.append(title, rate, actions);
   card.append(body);
   return card;
 }
@@ -126,27 +144,90 @@ function setupHistoryTabs(shelf) {
     });
   }
 
-  function renderPanel(panel, entries) {
-    const cards = entries.map((entry) => makeCard(entry, panel === saved));
+  function renderPanel(panel, entries, trip) {
+    const cards = entries.map((entry) => makeCard(entry, panel === saved, trip));
     panel.querySelector('.history-grid').replaceChildren(...cards);
     panel.querySelector('.history-empty').hidden = cards.length > 0;
   }
 
-  return (state) => {
+  return (state, trip) => {
     if (shelf.hidden) selectTab(document.getElementById(state.saved.length ? 'saved-tab' : 'recent-tab'));
     shelf.hidden = !state.saved.length && !state.recent.length;
-    renderPanel(recent, state.recent.slice(0, 2));
-    renderPanel(saved, state.saved);
+    shelf.querySelector('[data-saved-count]').textContent = state.saved.length || '';
+    renderPanel(recent, state.recent, trip);
+    renderPanel(saved, state.saved, trip);
   };
 }
 
-export function initializeApartmentHistory() {
+const heart = '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21 3.8 13C-2 7.2 5.7-.5 12 6 18.3-.5 26 7.2 20.2 13Z"/></svg>';
+
+function initializeApartmentHistory() {
   const shelf = document.getElementById('apartment-history');
   const renderHistory = shelf && setupHistoryTabs(shelf);
   let state = readHistory() ?? emptyHistory();
+  let trip = rememberedTrip();
+  let lastHash;
+  let openCalendar = new URLSearchParams(location.search).get('calendar') === '1';
+  const welcome = document.querySelector('.return-panel');
+  const tools = element('div', 'header-tools');
+  const phone = document.querySelector('.header-phone');
+  const shortcut = element('a', 'saved-shortcut');
+  shortcut.href = 'index.html?saved=1';
+  shortcut.innerHTML = heart + '<span></span>';
+  phone.before(tools);
+  tools.append(shortcut, phone);
   let active;
   let lastDetail;
   let frame;
+
+  function jumpToHistory(saved) {
+    const tab = document.getElementById(saved ? 'saved-tab' : 'recent-tab');
+    tab.click();
+    tab.focus({ preventScroll: true });
+    shelf.scrollIntoView({ block: 'start' });
+  }
+
+  function render() {
+    const size = state.saved.length;
+    shortcut.hidden = !size;
+    shortcut.querySelector('span').textContent = size;
+    shortcut.setAttribute('aria-label', `Сохранённые квартиры, ${size}`);
+    renderHistory?.(state, trip);
+    if (!welcome) return;
+    const recent = state.recent[0];
+    welcome.hidden = !trip && !size && !recent;
+    if (welcome.hidden) return;
+    const resume = welcome.querySelector('[data-continue]');
+    const jump = welcome.querySelector('[data-history-jump]');
+    const info = welcome.querySelector('[data-trip-description]');
+    welcome.querySelector('.clear-trip').hidden = !trip;
+    jump.hidden = !size && !recent;
+    jump.textContent = size ? `Сохранённые · ${size}` : 'Вы смотрели';
+    if (trip) {
+      const guests = trip.adults + trip.children.length;
+      info.textContent = `${range(trip)} · ${count(guests, 'гость', 'гостя', 'гостей')}`;
+      resume.textContent = 'Продолжить поиск';
+      resume.href = searchUrl(trip);
+    } else {
+      const flat = recent || state.saved[0];
+      info.textContent = flat.title;
+      resume.textContent = 'Проверить даты';
+      resume.href = apartmentUrl(flat.id, null, true);
+    }
+  }
+
+  if (shelf) {
+    shortcut.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      jumpToHistory(true);
+    });
+    welcome.querySelector('[data-history-jump]').onclick = () => jumpToHistory(!!state.saved.length);
+    welcome.querySelector('.clear-trip').onclick = () => {
+      rememberTrip(null);
+      location.replace('index.html');
+    };
+  }
 
   function refreshSaveButton() {
     if (!active) return;
@@ -164,8 +245,43 @@ export function initializeApartmentHistory() {
         persistent = false;
       }
     }
-    renderHistory?.(state);
+    render();
     refreshSaveButton();
+    refreshHearts();
+  }
+
+  function refreshHearts() {
+    for (const card of document.querySelectorAll(':is(#hr-widget, #hr-modal) .hotel-card')) {
+      const id = card.querySelector('[data-swiper-id]')?.dataset.swiperId;
+      const title = card.querySelector('.hotel-info__title')?.textContent.trim();
+      if (!validId.test(id) || !title) continue;
+      let button = card.querySelector('.save-heart');
+      if (!button) {
+        button = element('button', 'save-heart');
+        button.type = 'button';
+        button.innerHTML = heart;
+        card.append(button);
+      }
+      const saved = state.saved.some(entry => entry.id === id);
+      button.setAttribute('aria-pressed', String(saved));
+      button.setAttribute('aria-label', (saved ? 'Убрать из сохранённых: ' : 'Сохранить: ') + title);
+      button.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const photo = photoUrl(card.querySelector('img.hotel-card__image')?.getAttribute('src'));
+        toggleSaved({ id, title, photo });
+      };
+    }
+  }
+
+  function toggleSaved(entry) {
+    let saved;
+    updateHistory(current => {
+      saved = !current.saved.some(item => item.id === entry.id);
+      current.saved = saved ? [entry, ...current.saved] : current.saved.filter(item => item.id !== entry.id);
+      return current;
+    });
+    return saved;
   }
 
   function addDetailActions(target, entry) {
@@ -184,21 +300,16 @@ export function initializeApartmentHistory() {
     manualLink.readOnly = true;
     manualLink.hidden = true;
     manualLink.setAttribute('aria-label', 'Ссылка на квартиру');
-    manualLink.value = apartmentUrl(entry.id);
 
     save.addEventListener('click', () => {
-      let saved;
-      updateHistory((current) => {
-        saved = !current.saved.some(({ id }) => id === entry.id);
-        current.saved = saved ? [entry, ...current.saved] : current.saved.filter(({ id }) => id !== entry.id);
-        return current;
-      });
+      const saved = toggleSaved(entry);
       status.textContent = saved
         ? persistent ? 'Квартира сохранена в этом браузере.' : 'Квартира сохранена до закрытия страницы.'
         : 'Квартира убрана из сохранённых.';
     });
 
     copy.addEventListener('click', async () => {
+      manualLink.value = apartmentUrl(entry.id, currentTrip());
       try {
         await navigator.clipboard.writeText(manualLink.value);
         manualLink.hidden = true;
@@ -218,6 +329,16 @@ export function initializeApartmentHistory() {
 
   function inspectOpenApartment() {
     frame = undefined;
+    if (lastHash !== location.hash) {
+      lastHash = location.hash;
+      const selected = currentTrip();
+      if (selected && tripQuery(selected) !== tripQuery(trip)) {
+        trip = selected;
+        rememberTrip(trip);
+        render();
+      }
+    }
+    refreshHearts();
     const id = getOpenApartmentId();
     const modal = document.getElementById('hr-modal');
     const card = id && modal?.querySelector('.hotel-detail');
@@ -226,6 +347,15 @@ export function initializeApartmentHistory() {
     if (!title) {
       active = undefined;
       return;
+    }
+
+    if (openCalendar) {
+      const input = card.querySelector('.inputs input');
+      if (input) {
+        openCalendar = false;
+        history.replaceState(history.state, '', location.pathname + location.hash);
+        input.click();
+      }
     }
 
     const photo = photoUrl(card.querySelector('img[alt="Большая фотография"]')?.getAttribute('src'));
@@ -259,8 +389,10 @@ export function initializeApartmentHistory() {
 
   function restoreHistory() {
     state = readHistory() ?? state;
-    renderHistory?.(state);
+    trip = rememberedTrip();
+    render();
     refreshSaveButton();
+    refreshHearts();
   }
 
   shelf?.addEventListener('click', (event) => {
@@ -277,14 +409,18 @@ export function initializeApartmentHistory() {
     focusTarget.focus();
   });
 
-  renderHistory?.(state);
+  render();
+  if (shelf && state.saved.length && new URLSearchParams(location.search).has('saved')) {
+    requestAnimationFrame(() => jumpToHistory(true));
+  }
   window.addEventListener('hashchange', scheduleInspection);
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) restoreHistory();
   });
   window.addEventListener('storage', (event) => {
-    if (event.key === storageKey || event.key === null) restoreHistory();
+    if (event.key?.startsWith('rent-flat.') || event.key === null) restoreHistory();
   });
+  if (!document.querySelector('[data-booking-widget]')) return;
   new MutationObserver(scheduleInspection).observe(document.body, {
     childList: true,
     subtree: true,
@@ -293,3 +429,4 @@ export function initializeApartmentHistory() {
   });
   scheduleInspection();
 }
+initializeApartmentHistory();
