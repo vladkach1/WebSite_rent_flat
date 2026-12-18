@@ -8,6 +8,16 @@ const panel = mount.closest('.widget-panel');
 const status = panel.querySelector('.widget-status');
 const search = mount.dataset.bookingWidget === 'search';
 
+// Виджет меняет даты через pushState. При смене фрагмента вручную
+// или через «Назад» он может повторно использовать прежнюю форму.
+window.addEventListener('hashchange', event => {
+  const previous = new URL(event.oldURL).hash;
+  const next = new URL(event.newURL).hash;
+  const page = hash => hash.split('?')[0].replace(/^#\/detail\/\d+$/, '#/detail');
+  if (next === location.hash && page(previous) === page(next) &&
+      /^#\/(?:detail\/\d+|search)?(?:\?|$)/.test(next)) location.reload();
+});
+
 const mobileCards = matchMedia('(max-width: 1023px)');
 let photoPress;
 
@@ -55,6 +65,13 @@ function jumpToDates() {
 }
 
 if (search) {
+  // Внешний виджет забирает фрагмент URL себе. По ссылке из формы
+  // сразу показываем памятку над поиском, не меняя выбранную поездку.
+  const host = document.getElementById('host');
+  if (host && location.hash === '#host') {
+    host.parentElement.prepend(host);
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
   for (const link of document.querySelectorAll('[data-date-jump]')) {
     link.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

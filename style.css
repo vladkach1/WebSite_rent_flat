@@ -510,7 +510,7 @@ html[data-offline] .mobile-nav { display: none; }
     color: var(--navy);
     font: 600 14px/20px system-ui, sans-serif;
 }
-:is(#hr-widget, #hr-modal) .card-deposit {
+.history-rate .card-deposit, :is(#hr-widget, #hr-modal) .card-deposit {
     display: block;
     font: 500 13px/18px system-ui, sans-serif;
     margin-top: 5px;
@@ -769,6 +769,13 @@ html[data-offline] .mobile-nav { display: none; }
 .host-role { color: #825524; font-size: .88rem; font-weight: 650; }
 .host-card .contact-actions { grid-area: 1 / 2 / span 2; display: grid; }
 .host-card p { max-width: 70ch; }
+#host { scroll-margin-top: 120px; }
+#host:first-child { margin: 0 0 24px; }
+.arrival-guide h3 { margin: 18px 0 8px; }
+.arrival-guide ol { padding-left: 1.4em; margin: 0; line-height: 1.55; }
+.arrival-guide li + li { margin-top: 8px; }
+.arrival-guide li::marker { font-weight: 700; color: #825524; }
+.arrival-guide ol + p { margin-top: 14px; }
 
 .question-list { display: grid; gap: 10px; }
 .booking-question { padding: 0 18px; border-radius: 12px; }

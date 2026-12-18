@@ -1,7 +1,7 @@
 // В кэш попадают только файлы из этого списка, без параметров посетителя.
 const scope = self.registration.scope;
 const prefix = 'doma-on-don:' + scope + ':';
-const version = prefix + '1.5.0';
+const version = prefix + '1.7.0';
 const pages = ['index.html', 'apartments.html', 'booking.html', 'comment.html'];
 const media = ['main.jpeg', 'doma.svg', 'doma-180.png', 'doma-192.png', 'doma-512.png',
   'doma-maskable.png', 'phone.svg', 'max.svg', 'telegram.svg', 'whatsapp.svg'];

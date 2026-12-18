@@ -125,9 +125,24 @@ export function total(flat) {
 // Берём только явно указанную в описании сумму. Не обещаем условия возврата.
 export function deposit(flat) {
   const text = flat?.desc?.replace(/<[^>]*>|&nbsp;/gi, ' ');
-  const match = text?.match(/залог(?:а\)?)?\s*(?:[:—-]\s*)?(от\s+)?(\d{1,3}(?:\s?\d{3})?)\s*(?:р\.|руб|₽)/i);
+  const match = text?.match(/(?:залог(?:а\)?)?|страховой депозит)\s*(?:в размере\s*|[:—-]\s*)?(от\s+)?(\d{1,3}(?:\s?\d{3})?)\s*(?:р\.|руб|₽)/i);
   if (!match) return;
   return 'Залог ' + (match[1] ? 'от ' : '') + rubles(Number(match[2].replace(/\s/g, ''))) + ' отдельно';
+}
+
+export function depositLabel(flat) {
+  return deposit(flat) ?? 'Залог уточните у владельца';
+}
+
+// Метаданные берём из одной записи каталога. DOM при смене маршрута
+// может ещё содержать фотографию и адрес предыдущей квартиры.
+export function apartmentEntry(id, fallback, rows) {
+  const flat = rows?.find(row => String(row.id) === id);
+  const title = flatName(id, flat?.title || fallback);
+  if (!flat) return { id, title };
+  const address = [typeof flat.city === 'string' && flat.city, flat.address].filter(Boolean).join(', ');
+  const photo = flat.photos?.[0]?.url;
+  return { id, title, address, photo: typeof photo === 'string' && photo.startsWith('https://img.realtycalendar.ru/') ? photo : '', sourceId: id };
 }
 
 export function checkInHours(flat) {

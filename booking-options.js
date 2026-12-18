@@ -1,4 +1,4 @@
-import { alternatives, apartments, checkInHours, count, currentTrip, deposit, flatName,
+import { alternatives, apartments, checkInHours, count, currentTrip, depositLabel, flatName,
   guestCount, nightCount, nights, range, rubles, searchUrl, total, tripQuery } from './stay.js';
 import { ratingText, requestReviews, reviewCard, watchReviews } from './review-ui.js';
 
@@ -34,7 +34,7 @@ async function offerDates(box, trip, rows, id) {
     if (id) {
       const flat = found.find(row => String(row.id) === id);
       if (!flat) continue;
-      link(box, `${range(option)} · ${rubles(total(flat))} за ${nightCount(nights(option))}`,
+      link(box, `${range(option)} · ${rubles(total(flat))} за ${nightCount(nights(option))} · ${depositLabel(flat)}`,
         'apartments.html#/detail/' + id + tripQuery(option));
     } else {
       if (!found.length) continue;
@@ -99,9 +99,13 @@ function detailsPanel(flat, trip, basket) {
     if ((now?.with_discount ?? now?.without_discount) === 0 &&
         (later?.with_discount ?? later?.without_discount) === amount) line('Оплата проживания при заезде');
   }
-  line(deposit(flat), 'b');
+  line(flat === null ? 'Проверяем залог…' : depositLabel(flat), 'b');
   line(checkInHours(flat));
+  line('Ключи в сейфе у двери. Залог возвращается после выезда и проверки квартиры горничной.');
   const actions = document.createElement('div');
+  const host = link(actions, 'Как заселиться', 'index.html#host');
+  host.target = '_blank';
+  host.rel = 'noopener';
   const rules = link(actions, 'Правила и отмена', 'booking.html#/rules/booking');
   rules.target = '_blank';
   rules.rel = 'noopener';
@@ -203,9 +207,10 @@ async function inspectApartment(root, trip, state, id) {
   const panel = !invalid && detailsPanel(null, trip, basket);
   if (panel) price.after(panel);
   const rows = await apartments(trip);
-  if (!rows || previous !== state || !price.isConnected || hash !== location.hash || invalid !== dateError(root)) return;
-  const flat = rows.find(row => String(row.id) === id);
-  if (flat && panel) panel.replaceWith(detailsPanel(flat, trip, basket));
+  if (previous !== state || !price.isConnected || hash !== location.hash || invalid !== dateError(root)) return;
+  const flat = rows?.find(row => String(row.id) === id);
+  if (panel) panel.replaceWith(detailsPanel(flat, trip, basket));
+  if (!rows) return;
   const description = root.querySelector('.hotel-detail-info__description');
   const facts = flat && highlights(flat);
   if (description && facts) {
@@ -246,7 +251,8 @@ function inspect() {
   }
   const invalid = !!id && !!root && dateError(root);
   const target = id ? root?.querySelector('.form__price-block, .inputs') : root;
-  if (previous?.target === target && previous?.hash === hash && previous?.invalid === invalid) return;
+  if (previous?.target === target && previous?.hash === hash && previous?.invalid === invalid &&
+      (!id || !target || invalid || root.querySelector('.stay-details'))) return;
   document.querySelectorAll('#hr-modal :is(.stay-options, .stay-details, .stay-facts)').forEach(el => el.remove());
   previous = { hash, target, invalid };
   if (!target) return;

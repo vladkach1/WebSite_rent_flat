@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alternatives, checkInHours, deposit, flatName, guestCount, nightCount,
+import { alternatives, apartmentEntry, checkInHours, deposit, depositLabel, flatName, guestCount, nightCount,
   nights, parseTrip, total, tripQuery } from '../stay.js';
 
 const start = '2026-12-31';
@@ -42,7 +42,24 @@ test('Сумму залога берём только из условий кон
   assert.equal(hold('<p>Обеспечительного платежа (залога) 2000 руб.</p>'), 'Залог 2 000 ₽ отдельно');
   assert.equal(hold('Залог от 2&nbsp;000 р. возвращается при выезде.'), 'Залог от 2 000 ₽ отдельно');
   assert.equal(hold('Залог 3000 ₽'), 'Залог 3 000 ₽ отдельно');
+  assert.equal(hold('Залог в размере 2 000 рублей'), 'Залог 2 000 ₽ отдельно');
+  assert.equal(hold('Страховой депозит — 3000 руб.'), 'Залог 3 000 ₽ отдельно');
+  assert.equal(depositLabel(undefined), 'Залог уточните у владельца');
   assert.equal(hold('Цена за ночь 3000 руб.'), undefined);
+});
+
+test('История получает адрес и обложку только по ID открытой квартиры', () => {
+  const photo = 'https://img.realtycalendar.ru/venus.jpg';
+  const rows = [
+    { id: 293120, address: 'Космонавтов', photos: [{ url: 'https://img.realtycalendar.ru/old.jpg' }] },
+    { id: 293139, address: 'Венеры', photos: [{ url: photo }] }
+  ];
+  const entry = apartmentEntry('293139', 'Старый заголовок', rows);
+  assert.equal(entry.address, 'Венеры');
+  assert.equal(entry.photo, photo);
+  assert.equal(entry.title, 'Две комнаты на Венеры');
+  assert.equal(apartmentEntry('293139', '', rows.slice(0, 1)).photo, undefined);
+  assert.equal(apartmentEntry('293120', '', rows.reverse()).address, 'Космонавтов');
 });
 
 test('При отсутствии данных название берётся из каталога, часы не додумываются', () => {

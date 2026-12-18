@@ -3,7 +3,7 @@ import { digest, issueInvite, reasons } from './review-store.mjs';
 
 const sessions = new Map();
 const duration = 8 * 3600;
-const password = "admin1234567890"; // process.env.OWNER_PASSWORD;
+const password = process.env.OWNER_PASSWORD;
 const secret = password?.trim().length >= 12 ? Buffer.from(digest(password)) : null;
 
 export function owner({ request, response, db, payload, json, allowed, refresh }) {
