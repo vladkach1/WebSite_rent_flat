@@ -1,11 +1,12 @@
-import { apartments, count, currentTrip, deposit, nightCount, nights, range,
-  rubles, searchUrl, shift, today, total, tripQuery } from './stay.js';
+import { alternatives, apartments, checkInHours, count, currentTrip, deposit, flatName,
+  guestCount, nightCount, nights, range, rubles, searchUrl, total, tripQuery } from './stay.js';
 
 function link(parent, text, href) {
   const anchor = document.createElement('a');
   anchor.textContent = text;
   anchor.href = href;
   parent.append(anchor);
+  return anchor;
 }
 
 function available(rows) {
@@ -15,21 +16,6 @@ function available(rows) {
 function summary(rows, trip) {
   const price = Math.min(...rows.map(total));
   return `${range(trip)} · ${count(rows.length, 'квартира', 'квартиры', 'квартир')} от ${rubles(price)} за ${nightCount(nights(trip))}`;
-}
-
-// Сначала проверяем продление до минимума, затем соседние даты.
-// Ничего не меняем в выбранной поездке до явного нажатия гостя.
-export function alternatives(trip, rows) {
-  const length = nights(trip);
-  const min = Math.min(...rows.filter(row => row.availability === 'less_than_min_stay')
-    .map(row => row.min_stay).filter(n => Number.isInteger(n) && n > length && n <= 366));
-  const options = [];
-  if (Number.isFinite(min)) options.push({ ...trip, end: shift(trip.start, min) });
-  for (const offset of [1, -1, 2]) {
-    const start = shift(trip.start, offset);
-    if (start >= today()) options.push({ ...trip, start, end: shift(trip.end, offset) });
-  }
-  return options.slice(0, 3);
 }
 
 async function offerDates(box, trip, rows, id) {
@@ -58,12 +44,11 @@ async function offerDates(box, trip, rows, id) {
 }
 
 function helpLink(box, trip, flat) {
-  const guests = count(trip.adults + trip.children.length, 'гость', 'гостя', 'гостей');
-  const message = `Здравствуйте! Подскажите, пожалуйста, варианты на ${range(trip)}, ${guests}.` +
+  const message = `Здравствуйте! Подскажите, пожалуйста, варианты на ${range(trip)}, ${guestCount(trip)}.` +
     (flat ? ' Интересует ' + flat.title + '.' : '');
-  link(box, 'Уточнить в WhatsApp', 'https://wa.me/79061868978?text=' + encodeURIComponent(message));
-  box.lastElementChild.target = '_blank';
-  box.lastElementChild.rel = 'noopener';
+  const ask = link(box, 'Уточнить в WhatsApp', 'https://wa.me/79061868978?text=' + encodeURIComponent(message));
+  ask.target = '_blank';
+  ask.rel = 'noopener';
 }
 
 function notice(parent, text) {
@@ -77,11 +62,11 @@ function notice(parent, text) {
   return box;
 }
 
-async function inspectResults(list, trip, hash) {
+async function inspectResults(list, trip, state) {
   if (!trip) return;
   const rows = await apartments(trip);
-  if (!rows || !list.isConnected || hash !== location.hash || available(rows).length) return;
-  const restricted = rows.length && rows.every(row => row.availability === 'less_than_min_stay');
+  if (!rows || !list.isConnected || previous !== state || state.hash !== location.hash || available(rows).length) return;
+  const restricted = rows.length && rows.every(row => row.availability === 'less_than_min_stay' && row.min_stay > 0);
   const minimum = restricted && Math.min(...rows.map(row => row.min_stay));
   const box = notice(list, minimum ? 'На эти даты минимум ' + nightCount(minimum) :
     'На весь выбранный срок свободных квартир нет');
@@ -94,17 +79,109 @@ function dateError(root) {
     error.closest('.form-input')?.querySelector('input[placeholder="Выберите дату"]') && error.textContent.trim());
 }
 
-async function inspectApartment(root, trip, hash, id, invalid) {
+function detailsPanel(flat, trip, basket) {
+  const panel = document.createElement('section');
+  panel.className = 'stay-details';
+  panel.setAttribute('aria-label', 'Условия проживания');
+  function line(text, tag = 'p') {
+    if (!text) return;
+    const item = document.createElement(tag);
+    item.textContent = text;
+    panel.append(item);
+  }
+  // В форме точный итог с допуслугами и тарифами выводит сам виджет.
+  const amount = trip && total(flat);
+  if (amount && !basket) {
+    line(`${rubles(amount)} за ${nightCount(nights(trip))} · ${guestCount(trip)}`, 'strong');
+    const now = flat.price.details?.pay_now;
+    const later = flat.price.details?.pay_later;
+    if ((now?.with_discount ?? now?.without_discount) === 0 &&
+        (later?.with_discount ?? later?.without_discount) === amount) line('Оплата проживания при заезде');
+  }
+  line(deposit(flat), 'b');
+  line(checkInHours(flat));
+  const actions = document.createElement('div');
+  const rules = link(actions, 'Правила и отмена', 'booking.html#/rules/booking');
+  rules.target = '_blank';
+  rules.rel = 'noopener';
+  const ask = document.createElement('button');
+  ask.type = 'button';
+  ask.setAttribute('aria-haspopup', 'dialog');
+  ask.dataset.contact = '';
+  ask.textContent = 'Связаться';
+  actions.append(ask);
+  panel.append(actions);
+  return panel;
+}
+
+function tidyDescription(root) {
+  const description = root.querySelector('.hotel-detail-info__description');
+  if (!description) return;
+  // Сохраняем условия владельца и разметку виджета, меняем только текст.
+  const texts = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const node = texts.currentNode;
+    const cleaned = node.data.replace(/Читайте описание!+/gi, '')
+      .replace(/[✅‼🔰❗💥️]/gu, '').replace(/!{2,}/g, '!').replace(/СДАЕТСЯ/g, 'Сдаётся');
+    if (cleaned !== node.data) node.data = cleaned;
+  }
+}
+
+function highlights(flat) {
+  const facts = [];
+  const description = flat.desc?.replace(/<[^>]*>|&nbsp;/gi, ' ') ?? '';
+  if (flat.sleeps && /^[\d+]+$/.test(flat.sleeps)) facts.push('Спальные места ' + flat.sleeps);
+  if (/территори\S*,\s*(охрана,\s*)?парковк/iu.test(description)) facts.push('Парковка');
+  if (/рядом с трассой [мm]-?4/i.test(description)) facts.push('Рядом с М-4');
+  if (/предоставляю отч[её]тные документы/i.test(description)) facts.push('Отчётные документы');
+  return facts.join(' · ');
+}
+
+// В закреплённой кнопке оформления дублируем только сумму выбранного
+// тарифа. При изменении цены или скидки источником остаётся сама форма.
+function syncCheckoutTotal(root) {
+  const bar = root.querySelector('.basket-page__fixed-container');
+  if (!bar) return;
+  const tariff = root.querySelector('.tariff-card--selected');
+  const amounts = tariff?.querySelectorAll('.tariff-card__right');
+  let value = tariff?.querySelector('.tariff-card__right--total');
+  // У простого тарифа без доплат две равные строки — проживание и оплата
+  // при заезде. При разбивке на несколько платежей нужен явный итог.
+  if (!value && amounts?.length === 2 && amounts[1].matches('.tariff-card__right--pay-later') &&
+      amounts[0].textContent === amounts[1].textContent) value = amounts[0];
+  const amount = value?.lastChild?.textContent.trim();
+  const trip = currentTrip();
+  let summary = bar.querySelector('.checkout-total');
+  if (!trip || !amount || !amount.includes('₽') || dateError(root)) {
+    summary?.remove();
+    return;
+  }
+  if (!summary) {
+    summary = document.createElement('span');
+    summary.className = 'checkout-total';
+    bar.prepend(summary);
+  }
+  const hold = root.querySelector('.stay-details b')?.textContent;
+  const text = `${amount} за ${nightCount(nights(trip))}` + (hold ? ' · ' + hold : '');
+  if (summary.textContent !== text) summary.textContent = text;
+}
+
+async function inspectApartment(root, trip, state, id) {
+  const { target: price, hash, invalid } = state;
+  const basket = root.classList.contains('basket-page');
+  const panel = !invalid && detailsPanel(null, trip, basket);
+  if (panel) price.after(panel);
   const rows = await apartments(trip);
-  if (!rows || !root.isConnected || hash !== location.hash || invalid !== dateError(root)) return;
+  if (!rows || previous !== state || !price.isConnected || hash !== location.hash || invalid !== dateError(root)) return;
   const flat = rows.find(row => String(row.id) === id);
-  const hold = deposit(flat);
-  const price = root.querySelector('.form__price-block, .inputs');
-  if (hold && price && !invalid) {
+  if (flat && panel) panel.replaceWith(detailsPanel(flat, trip, basket));
+  const description = root.querySelector('.hotel-detail-info__description');
+  const facts = flat && highlights(flat);
+  if (description && facts) {
     const line = document.createElement('p');
-    line.className = 'stay-deposit';
-    line.textContent = hold + ' · по условиям квартиры';
-    price.after(line);
+    line.className = 'stay-facts';
+    line.textContent = facts;
+    description.before(line);
   }
   if (trip && invalid && price) {
     const box = notice(price, 'Попробуйте другие даты или квартиру');
@@ -115,20 +192,32 @@ async function inspectApartment(root, trip, hash, id, invalid) {
 
 let previous;
 function inspect() {
+  for (const label of document.querySelectorAll(':is(#hr-modal, #hr-widget) :is(.price-info__day, .hotel-detail__day)')) {
+    const match = label.textContent.trim().match(/^за (\d+) (?:сутки|суток|сутка)$/i);
+    if (match) label.textContent = 'за ' + nightCount(Number(match[1]));
+  }
   const hash = location.hash;
   const id = hash.match(/^#\/(?:detail|basket)\/(\d+)/)?.[1];
-  const root = id ? document.querySelector('#hr-modal :is(.hotel-detail, .basket-page)') :
+  const root = id ? document.querySelector(hash.startsWith('#/basket/') ?
+    '#hr-modal .basket-page' : '#hr-modal .hotel-detail') :
     document.querySelector('#hr-modal .tabs-content .hotels');
+  if (root && id) {
+    const label = root.querySelector('.hotel-detail__content-title span');
+    const title = flatName(id, label?.textContent);
+    if (label && label.textContent !== title) label.textContent = title;
+    if (root.classList.contains('basket-page')) syncCheckoutTotal(root);
+    else tidyDescription(root);
+  }
   const invalid = !!id && !!root && dateError(root);
   const target = id ? root?.querySelector('.form__price-block, .inputs') : root;
   if (previous?.target === target && previous?.hash === hash && previous?.invalid === invalid) return;
-  document.querySelectorAll('#hr-modal .stay-options, #hr-modal .stay-deposit').forEach(el => el.remove());
+  document.querySelectorAll('#hr-modal :is(.stay-options, .stay-details, .stay-facts)').forEach(el => el.remove());
   previous = { hash, target, invalid };
   if (!target) return;
   root.toggleAttribute('data-date-error', invalid);
   const trip = currentTrip();
-  if (id) inspectApartment(root, trip, hash, id, invalid);
-  else inspectResults(root, trip, hash);
+  if (id) inspectApartment(root, trip, previous, id);
+  else inspectResults(root, trip, previous);
 }
 
 let scheduled;

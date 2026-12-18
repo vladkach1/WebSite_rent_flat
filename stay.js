@@ -1,5 +1,16 @@
 // В адресе и памяти поездки остаются только даты и состав гостей.
 export const bookingToken = 'l8UdTAWoJO';
+// Привязка к ID сохраняет название при смене порядка выдачи и цен.
+const names = {
+  293174: 'Янтарная на Комарова',
+  293175: 'Светлая спальня на Комарова',
+  293193: 'Для четверых на Комарова',
+  293179: 'Две комнаты на первом этаже',
+  293166: 'Уютная квартира для троих',
+  293120: 'Квартира на 22-м этаже',
+  293139: 'Две комнаты на Венеры'
+};
+export const flatName = (id, fallback) => names[id] || fallback;
 const tripKey = 'rent-flat.search.v1';
 const moscow = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
 const displayDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -13,6 +24,7 @@ export const rubles = value => value.toLocaleString('ru-RU') + ' ₽';
 export const count = (n, one, few, many) => `${n} ${({ one, few, many })[plurals.select(n)]}`;
 export const nightCount = n => count(n, 'ночь', 'ночи', 'ночей');
 export const range = ({ start, end }) => displayDate.formatRange(new Date(start), new Date(end));
+export const guestCount = trip => count(trip.adults + trip.children.length, 'гость', 'гостя', 'гостей');
 
 function validDate(date) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && shift(date, 0) === date;
@@ -23,7 +35,9 @@ export function parseTrip(query, earliest = today()) {
   const start = params.get('begin_date');
   const end = params.get('end_date');
   const adults = Number(params.get('adults') || 1);
-  const children = params.get('children')?.split(',').map(Number) ?? [];
+  const ages = params.get('children');
+  if (ages && !/^\d{1,2}(,\d{1,2})*$/.test(ages)) return;
+  const children = ages ? ages.split(',').map(Number) : [];
   if (!validDate(start) || !validDate(end) || start < earliest || start >= end ||
       nights({ start, end }) > 366 || !Number.isInteger(adults) || adults < 1 || adults > 100 ||
       children.length > 30 || children.some(age => !Number.isInteger(age) || age < 0 || age > 17)) return;
@@ -91,7 +105,7 @@ export function apartments(trip) {
       page: 1, apartment_ids: [],
       begin_date: trip?.start ?? null, end_date: trip?.end ?? null,
       guests: { adults: trip?.adults ?? 1, children: (trip?.children ?? []).map(age => ({ age })) }
-    }).then(data => data.apartments).catch(() => {
+    }).then(data => Array.isArray(data.apartments) ? data.apartments : undefined).catch(() => {
       searches.delete(key);
       return undefined;
     });
@@ -113,4 +127,30 @@ export function deposit(flat) {
   const match = text?.match(/залог(?:а\)?)?\s*(?:[:—-]\s*)?(от\s+)?(\d{1,3}(?:\s?\d{3})?)\s*(?:р\.|руб|₽)/i);
   if (!match) return;
   return 'Залог ' + (match[1] ? 'от ' : '') + rubles(Number(match[2].replace(/\s/g, ''))) + ' отдельно';
+}
+
+export function checkInHours(flat) {
+  const arrival = flat?.check_in_rules?.arrival_time;
+  const departure = flat?.check_in_rules?.departure_time;
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const parts = [];
+  if (time.test(arrival?.from)) {
+    parts.push('Заезд с ' + arrival.from + (time.test(arrival.to) ? ' до ' + arrival.to : ''));
+  }
+  if (time.test(departure?.to)) parts.push('Выезд до ' + departure.to);
+  return parts.join(' · ');
+}
+
+// Сначала проверяем продление до минимума, затем соседние даты.
+export function alternatives(trip, rows, earliest = today()) {
+  const length = nights(trip);
+  const min = Math.min(...rows.filter(row => row.availability === 'less_than_min_stay')
+    .map(row => row.min_stay).filter(n => Number.isInteger(n) && n > length && n <= 366));
+  const options = [];
+  if (Number.isFinite(min)) options.push({ ...trip, end: shift(trip.start, min) });
+  for (const offset of [1, -1, 2]) {
+    const start = shift(trip.start, offset);
+    if (start >= earliest) options.push({ ...trip, start, end: shift(trip.end, offset) });
+  }
+  return options.slice(0, 3);
 }

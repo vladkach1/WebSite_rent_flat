@@ -27,9 +27,10 @@ dialog.innerHTML = `
 `;
 document.body.append(dialog);
 
-for (const button of document.querySelectorAll('[data-contact]')) {
-  button.addEventListener('click', () => dialog.showModal());
-}
+// Панель навигации и кнопки в карточках появляются после загрузки страницы.
+document.addEventListener('click', event => {
+  if (event.target.closest?.('[data-contact]')) dialog.showModal();
+});
 
 dialog.querySelector('.contact-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
