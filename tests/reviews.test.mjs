@@ -15,10 +15,11 @@ const review = () => ({
   author: 'Тест', content: 'Проверка ' + key().replaceAll(/\d/g, 'x'), rating: 4, apartmentId: '293175', requestKey: key()
 });
 
-async function start(t, legacy = false) {
+async function start(t, legacy = false, password = '') {
   const temp = mkdtempSync(join(tmpdir(), 'doma-reviews-'));
   const path = join(temp, 'db.sqlite');
   const env = { ...process.env, HOST: '127.0.0.1', PORT: '0', REVIEW_DB_PATH: path, PUBLIC_SITE_URL: 'https://example.test/' };
+  env.OWNER_PASSWORD = password;
   if (legacy) {
     const db = new DatabaseSync(path);
     db.exec(`CREATE TABLE reviews (id INTEGER PRIMARY KEY, request_key TEXT NOT NULL UNIQUE,
@@ -50,6 +51,56 @@ async function start(t, legacy = false) {
   };
   return { api, admin, base };
 }
+
+test('Панель закрыта без настроенного пароля', async t => {
+  const { base } = await start(t);
+  const res = await fetch(new URL('/api/owner', base), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(res.status, 503);
+});
+
+test('Панель владельца проверяет доступ, модерирует и создаёт одноразовое приглашение', async t => {
+  const password = key();
+  const { api, base } = await start(t, false, password);
+  const url = new URL('/api/owner', base);
+  let cookie = '';
+  async function send(action, data = {}, status = 200, origin = url.origin) {
+    const response = await fetch(url, { method: 'POST',
+      headers: { origin, cookie, 'X-Owner-Panel': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...data }) });
+    assert.equal(response.status, status);
+    if (action === 'login' && response.ok) {
+      const field = response.headers.get('set-cookie');
+      assert.match(field, /HttpOnly; SameSite=Strict/);
+      cookie = field.split(';')[0];
+    }
+    return response.json();
+  }
+  for (const action of ['list','reply','hide','restore','resolve','invite']) await send(action, {}, 401);
+  await send('login', { password: 'wrong' }, 401);
+  await send('login', { password });
+  await send('list', {}, 403, 'https://other.test');
+  const { id } = await api('', review(), 201);
+  await api('/' + id + '/reports', { reason: 'spam' });
+  assert.equal((await send('list', { filter: 'reports' })).rows[0].id, id);
+  await send('resolve', { id });
+  assert.equal((await send('list')).counts.reports, 0);
+  await send('reply', { id, text: 'Спасибо!' });
+  assert.equal((await api()).reviews[0].reply, 'Спасибо!');
+  await send('hide', { id });
+  assert.equal((await api()).summary.count, 0);
+  assert.equal((await send('list', { filter: 'hidden' })).rows[0].id, id);
+  await send('restore', { id });
+  assert.equal((await api()).summary.count, 1);
+  const input = { apartment: '293175', departure: '2025-01-15', reference: 'RC-16' };
+  const { link } = await send('invite', input);
+  const token = new URL(link).hash.slice(6);
+  assert.equal((await api('', { ...review(), token }, 201)).verified, 1);
+  await send('invite', input, 409);
+  await send('logout');
+  await send('list', {}, 401);
+  for (const name of ['owner.html', 'owner.css', 'owner.js']) assert.equal((await fetch(new URL('/'+name, base))).status, 200);
+  assert.equal((await fetch(new URL('/owner.mjs', base))).status, 404);
+});
 
 test('Обновление с версии 1.3 сохраняет данные и пагинацию', async t => {
   const { api } = await start(t, true);

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { digest, knownApartment, openReviews, reasons } from './review-store.mjs';
 import { fileURLToPath } from 'node:url';
+import { owner } from './owner.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const db = openReviews();
@@ -38,6 +39,7 @@ const mimeTypes = {
   png: 'image/png',
   webmanifest: 'application/manifest+json; charset=utf-8',
 };
+publicScripts.add('owner.js');
 
 function json(response, status, data) {
   response.writeHead(status, {
@@ -139,6 +141,12 @@ async function submitReview(request, response, action, id) {
     return;
   }
 
+  if (action === 'owner') {
+    return owner({ request, response, db, payload, json, allowed, refresh() {
+      const page = reviewPage();
+      for (const client of clients) sendEvent(client, 'snapshot', page, page.reviews[0]?.id ?? 0);
+    } });
+  }
   const reject = (status, error) => json(response, status, { error });
   const slowDown = () => reject(429, 'Слишком много запросов. Попробуйте через 10 минут.');
   if (action === 'report') {
@@ -204,6 +212,11 @@ async function servePage(request, response, pathname) {
   }
 
   const contents = await readFile(resolve(root, name));
+  if (name === 'owner.html') {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    response.setHeader('X-Robots-Tag', 'noindex');
+  }
   if (name === 'sw.js' || name === 'app.webmanifest') response.setHeader('Cache-Control', 'no-cache');
   response.writeHead(200, {
     'Content-Type': mimeTypes[extension.toLowerCase()],
@@ -217,6 +230,10 @@ const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const { pathname } = url;
+    if (pathname === '/api/owner' && request.method === 'POST') {
+      await submitReview(request, response, 'owner');
+      return;
+    }
     const reportPath = pathname.match(/^\/api\/reviews\/(\d+)\/reports$/);
     if (pathname === '/api/reviews/ratings' && request.method === 'GET') {
       json(response, 200, ratings.all());

@@ -59,7 +59,7 @@ export function openReviews() {
   return db;
 }
 
-// Доступно только через локальную команду владельца после сверки факта выезда.
+// Владелец сверяет факт выезда перед созданием приглашения.
 export function issueInvite(db, apartment, departure, reference) {
   if (!knownApartment(apartment) || !/^\d{4}-\d{2}-\d{2}$/.test(departure) ||
       !Number.isFinite(Date.parse(departure)) || new Date(departure).toISOString().slice(0, 10) !== departure ||
