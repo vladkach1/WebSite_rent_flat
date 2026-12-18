@@ -1,5 +1,6 @@
 import { apartments, currentTrip, deposit, flatName, guestCount, nightCount, nights, range, rememberedTrip,
   rememberTrip, rubles, searchUrl, total, tripQuery } from './stay.js';
+import { ratingText, requestReviews, watchReviews } from './review-ui.js';
 
 const storageKey = 'rent-flat.apartments.v1';
 const validId = /^[1-9]\d{0,14}$/;
@@ -182,6 +183,27 @@ function mobileNavigation() {
 // Все карточки одного списка используют общий запрос. При смене дат
 // виджет может заново использовать элемент, пока прежний запрос в пути.
 const displayed = new WeakMap();
+let ratings;
+function refreshRatings() {
+  ratings = undefined;
+  for (const card of document.querySelectorAll('.hotel-card')) {
+    const view = displayed.get(card);
+    if (view) showCardRating(card, view.id, view);
+  }
+}
+if (document.querySelector('[data-booking-widget]')) watchReviews(refreshRatings);
+
+async function showCardRating(card, id, view) {
+  const request = ratings ??= requestReviews('/ratings').catch(() => []);
+  const rows = await request;
+  if (ratings !== request || !card.isConnected || displayed.get(card) !== view) return;
+  const item = rows.find(row => row.apartmentId === id);
+  card.querySelector('.flat-rating')?.remove();
+  if (!item) return;
+  const title = card.querySelector('.hotel-info__title');
+  title?.append(element('small', 'flat-rating', ratingText(item)));
+}
+
 async function updateCardInfo(card, id) {
   const trip = card.closest('#hr-modal') ? currentTrip() : undefined;
   const key = id + tripQuery(trip);
@@ -189,9 +211,10 @@ async function updateCardInfo(card, id) {
   const params = card.querySelector('.hotel-info__params');
   const old = displayed.get(card);
   if (!params || (old?.key === key && old.price === price && old.params === params)) return;
-  const view = { key, price, params };
+  const view = { key, price, params, id };
   displayed.set(card, view);
-  card.querySelectorAll('.card-deposit,.card-capacity').forEach(el => el.remove());
+  card.querySelectorAll('.card-deposit,.card-capacity,.flat-rating').forEach(el => el.remove());
+  showCardRating(card, id, view);
   const rows = await apartments(trip);
   if (!card.isConnected || displayed.get(card) !== view) return;
   const flat = rows?.find(row => String(row.id) === id);

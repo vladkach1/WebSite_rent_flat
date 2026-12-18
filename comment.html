@@ -8,7 +8,7 @@
   <title>Отзывы гостей — Дома на Дону</title>
   <link rel="icon" type="image/svg+xml" href="doma.svg">
   <link rel="stylesheet" href="style.css">
-  <script src="reviews.js" defer></script>
+  <script type="module" src="reviews.js"></script>
   <script type="module" src="contact.js"></script>
   <script type="module" src="apartment-history.js"></script>
 </head>
@@ -37,7 +37,7 @@
     <div class="page-hero">
       <div class="hero-copy">
         <h1>Отзывы гостей</h1>
-        <p>Почитайте впечатления гостей или расскажите о своём проживании.</p>
+        <p>Узнайте, как прошло заселение и что гости отметили в каждой квартире.</p>
         <div class="hero-actions">
           <a class="button button-light" href="#review-form">Оставить отзыв</a>
           <a class="button button-on-dark" href="booking.html#date-search">Проверить свободные даты</a>
@@ -47,15 +47,33 @@
 
     <div class="reviews-layout">
       <section aria-labelledby="reviews-title">
-        <h2 id="reviews-title">Опубликованные отзывы</h2>
+        <h2 id="reviews-title">Впечатления гостей</h2>
+        <div class="surface review-tools">
+          <div class="rating-summary" id="rating-summary" aria-live="polite" hidden></div>
+          <div class="form-field">
+            <label for="flat-filter">Квартира</label>
+            <select id="flat-filter"><option value="">Все квартиры</option></select>
+          </div>
+          <label class="verified-filter"><input type="checkbox" id="verified-filter"> Только с подтверждённым проживанием</label>
+          <details class="review-policy">
+            <summary>Как проверяются отзывы?</summary>
+            <p>Владелец сверяет завершённую бронь и отправляет гостю одноразовую ссылку. Только отзывы по такой ссылке получают отметку «Проживание подтверждено». В среднюю оценку входят все отзывы, подходящие под выбранные фильтры.</p>
+          </details>
+        </div>
         <p id="reviews-status" class="surface reviews-status" role="status">Загружаем отзывы…</p>
         <div class="reviews-container" id="reviews-container"></div>
         <button type="button" class="button button-outline more-reviews" id="more-reviews" hidden>Показать ещё отзывы</button>
       </section>
         <form id="review-form" class="surface review-form" aria-describedby="review-notice" tabindex="-1">
           <h2>Оставить отзыв</h2>
-          <p id="review-notice">Имя и текст будут видны всем. Пожалуйста, не указывайте контактные данные.</p>
+          <p id="review-notice">Отзыв появится на сайте сразу. Имя и текст увидят все. Не указывайте телефоны и другие личные данные.</p>
+          <p id="invitation-status" role="status" hidden></p>
           <fieldset id="review-fields" disabled>
+            <div class="form-field">
+              <label for="apartment">Где вы останавливались?</label>
+              <select id="apartment" name="apartmentId" required><option value="">Выберите квартиру</option></select>
+            </div>
+            <label hidden>Ваш сайт <input type="text" name="website" autocomplete="off" tabindex="-1"></label>
             <div class="form-field">
               <label for="author">Имя</label>
               <input id="author" name="author" autocomplete="given-name" maxlength="60" required>
@@ -73,26 +91,37 @@
             </div>
             <div class="form-field">
               <label for="content">Ваш отзыв</label>
-              <textarea id="content" name="content" maxlength="2000" rows="4" required></textarea>
+              <textarea id="content" name="content" maxlength="2000" rows="4" placeholder="Как прошёл заезд? Что понравилось и что можно улучшить?" required></textarea>
             </div>
             <button type="submit" class="button button-primary">Опубликовать отзыв</button>
           </fieldset>
           <p id="review-form-status" class="review-status" role="status"></p>
+          <a class="button button-outline repeat-stay" hidden>Забронировать снова</a>
           <noscript>Для публикации и просмотра отзывов включите JavaScript.</noscript>
         </form>
     </div>
   </main>
 
-  <template id="review-template">
-    <article class="surface review">
-      <div class="review-header">
-        <h2 class="review-author"></h2>
-        <span class="review-rating" role="img"></span>
+  <dialog id="report-dialog" class="surface contact-dialog" aria-labelledby="report-title">
+    <form class="contact-panel">
+      <div class="contact-heading">
+        <h2 id="report-title">Пожаловаться на отзыв</h2>
+        <button type="button" class="contact-close" aria-label="Закрыть">×</button>
       </div>
-      <time class="review-date"></time>
-      <p class="review-content"></p>
-    </article>
-  </template>
+      <div class="form-field">
+        <label for="report-reason">Что случилось?</label>
+        <select id="report-reason" required>
+          <option value="">Выберите причину</option>
+          <option value="spam">Спам или реклама</option>
+          <option value="private">Личные данные</option>
+          <option value="abuse">Оскорбления</option>
+          <option value="unrelated">Не относится к проживанию</option>
+        </select>
+      </div>
+      <button type="submit" class="button button-primary">Отправить жалобу</button>
+      <p role="status" class="review-status"></p>
+    </form>
+  </dialog>
 
   <footer class="site-footer">
     <div class="site-width footer-inner">

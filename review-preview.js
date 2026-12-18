@@ -1,36 +1,21 @@
-async function showLatestReviews() {
-  try {
-    const response = await fetch('api/reviews', { signal: AbortSignal.timeout(5_000) });
-    if (!response.ok) return;
-    const { reviews } = await response.json();
-    if (!reviews.length) return;
+import { followReviews, ratingText, reviewCard } from './review-ui.js';
 
-    const list = document.getElementById('home-review-list');
-    for (const review of reviews.slice(0, 3)) {
-      const article = document.createElement('article');
-      article.className = 'surface review';
-      const header = document.createElement('div');
-      header.className = 'review-header';
-      const author = document.createElement('h3');
-      author.className = 'review-author';
-      author.textContent = review.author;
-      const rating = document.createElement('span');
-      rating.className = 'review-rating';
-      rating.setAttribute('role', 'img');
-      rating.setAttribute('aria-label', `Оценка: ${review.rating} из 5`);
-      rating.textContent = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
-      header.append(author, rating);
-      const content = document.createElement('p');
-      content.className = 'review-content';
-      content.textContent = review.content;
-      article.append(header, content);
-      list.append(article);
-    }
-
-    document.getElementById('home-reviews').hidden = false;
-  } catch {
-    // Booking remains available even if the review feed is offline.
-  }
+const section = document.getElementById('home-reviews');
+const list = document.getElementById('home-review-list');
+const rating = document.getElementById('home-rating');
+let latest;
+function render(page) {
+  latest = page;
+  section.hidden = !page.reviews.length;
+  rating.textContent = page.summary?.count ? ratingText(page.summary) : '';
+  list.replaceChildren(...page.reviews.slice(0, 3).map(review => reviewCard(review, 'preview')));
 }
 
-showLatestReviews();
+followReviews(render, review => {
+  if (!latest || latest.reviews.some(item => item.id === review.id)) return;
+  const { average, count } = latest.summary;
+  render({
+    reviews: [review, ...latest.reviews.slice(0, 2)],
+    summary: { average: (count * average + review.rating) / (count + 1), count: count + 1 }
+  });
+});

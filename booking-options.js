@@ -1,5 +1,6 @@
 import { alternatives, apartments, checkInHours, count, currentTrip, deposit, flatName,
   guestCount, nightCount, nights, range, rubles, searchUrl, total, tripQuery } from './stay.js';
+import { ratingText, requestReviews, reviewCard, watchReviews } from './review-ui.js';
 
 function link(parent, text, href) {
   const anchor = document.createElement('a');
@@ -108,7 +109,7 @@ function detailsPanel(flat, trip, basket) {
   ask.type = 'button';
   ask.setAttribute('aria-haspopup', 'dialog');
   ask.dataset.contact = '';
-  ask.textContent = 'Связаться';
+  ask.textContent = 'Связаться с владельцем';
   actions.append(ask);
   panel.append(actions);
   return panel;
@@ -166,6 +167,36 @@ function syncCheckoutTotal(root) {
   if (summary.textContent !== text) summary.textContent = text;
 }
 
+async function showApartmentReviews(root, id) {
+  const anchor = root.querySelector('.hotel-detail-info__description');
+  if (!anchor || root.querySelector('.flat-reviews')) return;
+  const block = document.createElement('section');
+  block.className = 'flat-reviews';
+  block.dataset.apartment = id;
+  block.hidden = true;
+  anchor.after(block);
+  const query = '?apartment=' + id;
+  try {
+    const page = await requestReviews(query);
+    if (!block.isConnected) return;
+    const heading = document.createElement('h3');
+    heading.textContent = 'Отзывы об этой квартире';
+    block.append(heading);
+    if (page.summary.count) {
+      const score = document.createElement('p');
+      score.className = 'rating-summary';
+      score.textContent = ratingText(page.summary);
+      block.append(score);
+      for (const review of page.reviews.slice(0, 2)) block.append(reviewCard(review, 'detail'));
+      link(block, 'Все отзывы о квартире', 'comment.html' + query).target = '_blank';
+    }
+    link(block, 'Оставить отзыв', 'comment.html' + query + '#review-form').target = '_blank';
+    block.hidden = false;
+  } catch {
+    // Сбой сервиса отзывов не мешает просмотреть квартиру и забронировать её.
+  }
+}
+
 async function inspectApartment(root, trip, state, id) {
   const { target: price, hash, invalid } = state;
   const basket = root.classList.contains('basket-page');
@@ -206,7 +237,12 @@ function inspect() {
     const title = flatName(id, label?.textContent);
     if (label && label.textContent !== title) label.textContent = title;
     if (root.classList.contains('basket-page')) syncCheckoutTotal(root);
-    else tidyDescription(root);
+    else {
+      tidyDescription(root);
+      const block = root.querySelector('.flat-reviews');
+      if (block && block.dataset.apartment !== id) block.remove();
+      if (!root.querySelector('.flat-reviews')) showApartmentReviews(root, id);
+    }
   }
   const invalid = !!id && !!root && dateError(root);
   const target = id ? root?.querySelector('.form__price-block, .inputs') : root;
@@ -229,6 +265,13 @@ function schedule() {
 }
 
 window.addEventListener('hashchange', schedule);
+watchReviews((type, data) => {
+  const block = document.querySelector('#hr-modal .flat-reviews');
+  if (block && (type === 'snapshot' || data.apartmentId === block.dataset.apartment)) {
+    // Наблюдатель заново запросит отзывы только для открытой квартиры.
+    block.remove();
+  }
+});
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 // Не даём пройти к оформлению, пока виджет показывает ошибку периода.

@@ -1,7 +1,7 @@
 // В адресе и памяти поездки остаются только даты и состав гостей.
 export const bookingToken = 'l8UdTAWoJO';
 // Привязка к ID сохраняет название при смене порядка выдачи и цен.
-const names = {
+export const flatNames = Object.freeze({
   293174: 'Янтарная на Комарова',
   293175: 'Светлая спальня на Комарова',
   293193: 'Для четверых на Комарова',
@@ -9,8 +9,8 @@ const names = {
   293166: 'Уютная квартира для троих',
   293120: 'Квартира на 22-м этаже',
   293139: 'Две комнаты на Венеры'
-};
-export const flatName = (id, fallback) => names[id] || fallback;
+});
+export const flatName = (id, fallback) => Object.hasOwn(flatNames, id) ? flatNames[id] : fallback;
 const tripKey = 'rent-flat.search.v1';
 const moscow = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
 const displayDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' });

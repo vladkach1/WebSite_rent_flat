@@ -1,42 +1,34 @@
-import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { dirname, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { resolve } from 'node:path';
+import { digest, knownApartment, openReviews, reasons } from './review-store.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const databasePath = resolve(process.env.REVIEW_DB_PATH || resolve(root, '.data', 'reviews.sqlite'));
-mkdirSync(dirname(databasePath), { recursive: true });
-
-const db = new DatabaseSync(databasePath);
-db.exec(`
-  PRAGMA busy_timeout = 5000;
-  CREATE TABLE IF NOT EXISTS reviews (
-    id INTEGER PRIMARY KEY,
-    request_key TEXT NOT NULL UNIQUE,
-    author TEXT NOT NULL,
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    content TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  ) STRICT;
-`);
-
+const db = openReviews();
 const pageSize = 20;
-const fields = 'id, author, rating, content, created_at AS createdAt';
-const latestReviews = db.prepare(`SELECT ${fields} FROM reviews ORDER BY id DESC LIMIT ?`);
-const olderReviews = db.prepare(`SELECT ${fields} FROM reviews WHERE id < ? ORDER BY id DESC LIMIT ?`);
-const newerReviews = db.prepare(`SELECT ${fields} FROM reviews WHERE id > ? ORDER BY id`);
-const byRequestKey = db.prepare(`SELECT ${fields} FROM reviews WHERE request_key = ?`);
+const fields = `id, author, rating, content, created_at AS createdAt, apartment_id AS apartmentId,
+  invite_hash IS NOT NULL AS verified, reply`;
+const byRequestKey = db.prepare(`SELECT ${fields}, hidden, invite_hash FROM reviews WHERE request_key = ?`);
+const publicById = db.prepare(`SELECT ${fields} FROM reviews WHERE id = ? AND hidden = 0`);
 const insertReview = db.prepare(`
-  INSERT INTO reviews (request_key, author, rating, content, created_at)
-  VALUES (?, ?, ?, ?, ?)
-  ON CONFLICT (request_key) DO NOTHING
+  INSERT INTO reviews (request_key, author, rating, content, created_at, apartment_id, invite_hash, fingerprint)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   RETURNING ${fields}
 `);
+const invitation = db.prepare(`SELECT apartment_id AS apartmentId FROM review_invites
+  WHERE token_hash = ? AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM reviews WHERE invite_hash = token_hash)`);
+const duplicate = db.prepare('SELECT id FROM reviews WHERE fingerprint = ? AND created_at >= ?');
+const report = db.prepare('INSERT OR IGNORE INTO review_reports (review_id, reason, reported_at) VALUES (?, ?, ?)');
+const ratings = db.prepare(`SELECT apartment_id AS apartmentId, COUNT(*) AS count, AVG(rating) AS average
+  FROM reviews WHERE hidden = 0 AND apartment_id IS NOT NULL GROUP BY apartment_id`);
+const filters = 'hidden = 0 AND (? IS NULL OR apartment_id = ?) AND (? = 0 OR invite_hash IS NOT NULL)';
+const getPage = db.prepare(`SELECT ${fields} FROM reviews WHERE ${filters} AND id < ? ORDER BY id DESC LIMIT ?`);
+const summary = db.prepare(`SELECT COUNT(*) AS count, AVG(rating) AS average, COUNT(invite_hash) AS verified
+  FROM reviews WHERE ${filters}`);
 
 const clients = new Set();
-const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'stay.js', 'booking-options.js', 'contact.js', 'reviews.js', 'review-preview.js']);
+const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'stay.js', 'booking-options.js', 'contact.js', 'review-ui.js', 'reviews.js', 'review-preview.js']);
 const mimeTypes = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
@@ -53,11 +45,10 @@ function json(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-function reviewPage(before) {
-  const rows = before === undefined
-    ? latestReviews.all(pageSize + 1)
-    : olderReviews.all(before, pageSize + 1);
-  return { reviews: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
+function reviewPage(before = Number.MAX_SAFE_INTEGER, apartment = null, verified = 0) {
+  const args = [apartment, apartment, verified];
+  const rows = getPage.all(...args, before, pageSize + 1);
+  return { reviews: rows.slice(0, pageSize), hasMore: rows.length > pageSize, summary: summary.get(...args) };
 }
 
 function sendEvent(response, event, data, id) {
@@ -69,7 +60,6 @@ function sendEvent(response, event, data, id) {
 }
 
 function subscribe(request, response) {
-  const lastId = Number(request.headers['last-event-id']);
   response.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -79,24 +69,49 @@ function subscribe(request, response) {
   clients.add(response);
   response.on('close', () => clients.delete(response));
 
-  if (Number.isSafeInteger(lastId) && lastId >= 0) {
-    for (const review of newerReviews.iterate(lastId)) {
-      sendEvent(response, 'review', review, review.id);
-      if (response.destroyed) break;
-    }
-    return;
-  }
-
+  // При переподключении учитываем также ответы и скрытия во время разрыва связи.
   const page = reviewPage();
   sendEvent(response, 'snapshot', page, page.reviews[0]?.id ?? 0);
 }
+
+// Обновляем открытые страницы и после действий владельца из локальной консоли.
+const version = db.prepare('PRAGMA data_version');
+let lastVersion = version.get().data_version;
+const changes = setInterval(() => {
+  if (!clients.size) return;
+  const current = version.get().data_version;
+  if (current === lastVersion) return;
+  lastVersion = current;
+  const page = reviewPage();
+  for (const client of clients) sendEvent(client, 'snapshot', page, page.reviews[0]?.id ?? 0);
+}, 2000);
+changes.unref();
 
 const heartbeat = setInterval(() => {
   for (const client of clients) client.write(': heartbeat\n\n');
 }, 20_000);
 heartbeat.unref();
 
-async function submitReview(request, response) {
+const limits = new Map();
+const windowMs = 10 * 60_000;
+setInterval(() => {
+  for (const [key, bucket] of limits) if (bucket.until <= Date.now()) limits.delete(key);
+}, windowMs).unref();
+
+function allowed(request, action, max) {
+  // При работе за прокси заголовок разрешается только явной настройкой сервера.
+  const ip = (process.env.TRUST_REAL_IP === '1' && request.headers['x-real-ip']) || request.socket.remoteAddress;
+  const key = action + ':' + ip;
+  const now = Date.now();
+  let bucket = limits.get(key);
+  if (!bucket || bucket.until <= now) {
+    bucket = { until: now + windowMs, used: 0 };
+    limits.set(key, bucket);
+  }
+  return ++bucket.used <= max;
+}
+
+async function submitReview(request, response, action, id) {
   if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     json(response, 415, { error: 'Отправьте отзыв через форму на сайте.' });
     return;
@@ -122,27 +137,55 @@ async function submitReview(request, response) {
     return;
   }
 
+  const reject = (status, error) => json(response, status, { error });
+  const slowDown = () => reject(429, 'Слишком много запросов. Попробуйте через 10 минут.');
+  if (action === 'report') {
+    if (!allowed(request, action, 15)) return slowDown();
+    if (typeof payload?.reason !== 'string' || !Object.hasOwn(reasons, payload.reason)) {
+      return reject(400, 'Выберите причину жалобы.');
+    }
+    if (!Number.isSafeInteger(id) || !publicById.get(id)) return reject(404, 'Этот отзыв уже недоступен.');
+    report.run(id, payload.reason, new Date().toISOString());
+    return json(response, 200, { ok: true });
+  }
+  const { rating, requestKey, apartmentId = null, token = null } = payload ?? {};
+  const tokenHash = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token) ? digest(token) : null;
+  const invalidInvite = () => reject(409, 'Ссылка недействительна, уже использована или срок её действия истёк.');
+  if (action === 'invite') {
+    if (!allowed(request, action, 30)) return slowDown();
+    const found = tokenHash && invitation.get(tokenHash, Date.now());
+    if (!found) return invalidInvite();
+    return json(response, 200, found);
+  }
   const author = typeof payload?.author === 'string' ? payload.author.trim() : '';
   const content = typeof payload?.content === 'string' ? payload.content.trim() : '';
-  const { rating, requestKey } = payload ?? {};
   if (!author || author.length > 60 || !content || content.length > 2000 ||
       !Number.isInteger(rating) || rating < 1 || rating > 5 ||
       typeof requestKey !== 'string' || !/^[a-f0-9]{32}$/.test(requestKey)) {
-    json(response, 400, { error: 'Укажите имя до 60 символов, оценку от 1 до 5 и отзыв до 2000 символов.' });
-    return;
+    return reject(400, 'Укажите имя до 60 символов, оценку от 1 до 5 и отзыв до 2000 символов.');
   }
-
-  const review = insertReview.get(requestKey, author, rating, content, new Date().toISOString());
-  if (!review) {
-    const saved = byRequestKey.get(requestKey);
-    if (saved.author !== author || saved.rating !== rating || saved.content !== content) {
-      json(response, 409, { error: 'Данные отзыва изменились. Попробуйте отправить его ещё раз.' });
-      return;
+  if (apartmentId !== null && !knownApartment(apartmentId)) return reject(400, 'Выберите квартиру из списка.');
+  if (token !== null && !tokenHash) return invalidInvite();
+  const saved = byRequestKey.get(requestKey);
+  if (saved) {
+    if (saved.hidden || saved.author !== author || saved.rating !== rating || saved.content !== content ||
+        saved.apartmentId !== apartmentId || saved.invite_hash !== tokenHash) {
+      return reject(409, 'Не удалось повторить публикацию с изменёнными данными.');
     }
-    json(response, 200, saved);
-    return;
+    return json(response, 200, publicById.get(saved.id));
   }
-
+  if (tokenHash && invitation.get(tokenHash, Date.now())?.apartmentId !== apartmentId) return invalidInvite();
+  if (!tokenHash && !allowed(request, 'review', 5)) return slowDown();
+  if (payload.website || /https?:|www\.|t\.me\/|(?:\+?\d[ ()-]*){10,}|\S+@\S+\.\S+/iu.test(author + ' ' + content)) {
+    return reject(400, 'Уберите ссылки и контактные данные из имени и текста отзыва.');
+  }
+  const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ');
+  const fingerprint = digest(JSON.stringify([apartmentId, content.length < 25 ? normalize(author) : '', normalize(content)]));
+  if (!tokenHash && duplicate.get(fingerprint, new Date(Date.now() - 86400000).toISOString())) {
+    return reject(409, 'Такой отзыв уже опубликован. Повторно отправлять его не нужно.');
+  }
+  const review = insertReview.get(requestKey, author, rating, content, new Date().toISOString(),
+    apartmentId, tokenHash, fingerprint);
   for (const client of clients) sendEvent(client, 'review', review, review.id);
   json(response, 201, review);
 }
@@ -170,7 +213,14 @@ const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const { pathname } = url;
-    if (pathname === '/api/reviews/events' && request.method === 'GET') {
+    const reportPath = pathname.match(/^\/api\/reviews\/(\d+)\/reports$/);
+    if (pathname === '/api/reviews/ratings' && request.method === 'GET') {
+      json(response, 200, ratings.all());
+    } else if (reportPath && request.method === 'POST') {
+      await submitReview(request, response, 'report', Number(reportPath[1]));
+    } else if (pathname === '/api/reviews/invitation' && request.method === 'POST') {
+      await submitReview(request, response, 'invite');
+    } else if (pathname === '/api/reviews/events' && request.method === 'GET') {
       subscribe(request, response);
     } else if (pathname === '/api/reviews' && request.method === 'GET') {
       const before = url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined;
@@ -178,7 +228,11 @@ const server = createServer(async (request, response) => {
         json(response, 400, { error: 'Не удалось определить страницу отзывов.' });
         return;
       }
-      json(response, 200, reviewPage(before));
+      const apartment = url.searchParams.get('apartment');
+      if (apartment !== null && !knownApartment(apartment)) {
+        return json(response, 400, { error: 'Квартира не найдена.' });
+      }
+      json(response, 200, reviewPage(before, apartment, Number(url.searchParams.get('verified') === '1')));
     } else if (pathname === '/api/reviews' && request.method === 'POST') {
       await submitReview(request, response);
     } else if (pathname === '/api/reviews' || pathname === '/api/reviews/events') {

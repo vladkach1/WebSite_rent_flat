@@ -676,6 +676,17 @@ body {
     -webkit-line-clamp: 4;
     overflow: hidden;
 }
+.host-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 36px;
+    border-left: 4px solid #ba8c57;
+}
+.host-identity { display: flex; align-items: center; gap: 14px; }
+.host-identity h2 { margin: 3px 0 0; }
+.host-role { color: #825524; font-size: .88rem; font-weight: 650; }
+.host-card .contact-actions { grid-area: 1 / 2 / span 2; display: grid; }
+.host-card p { max-width: 70ch; }
 
 .question-list { display: grid; gap: 10px; }
 .booking-question { padding: 0 18px; border-radius: 12px; }
@@ -794,6 +805,73 @@ html:has(.contact-dialog[open]) { overflow: hidden; }
 }
 
 .reviews-status, .review, .review-form { padding: clamp(16px, 2.5vw, 24px); }
+.review-tools { padding: 18px; margin-bottom: 16px; }
+.review-tools .form-field { margin-bottom: 6px; }
+.rating-summary {
+    margin: 0 0 14px;
+    color: #825524;
+    font: 650 1.15rem/1.35 system-ui, sans-serif;
+}
+.rating-summary span { display: block; margin-top: 5px; font-size: .88rem; font-weight: 500; color: var(--muted); }
+.verified-filter { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; font-size: .94rem; }
+.verified-filter input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; accent-color: var(--navy); }
+.review-policy { color: var(--muted); font-size: .9rem; }
+.review-policy summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.review-policy p { margin: 6px 0 0; }
+.review-meta { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.review-apartment { display: inline-block; margin-top: 12px; font-weight: 600; color: var(--navy); text-underline-offset: 3px; }
+.verified-stay, #invitation-status:not(.text-danger) {
+    color: #246148;
+    background: #e5f3e9;
+    padding: 4px 8px;
+    border-radius: 7px;
+    font: 600 .8rem/1.45 system-ui, sans-serif;
+}
+#invitation-status { padding: 12px; }
+.repeat-stay { margin-top: 12px; }
+.owner-reply { margin-top: 14px; border-left: 3px solid #ba8c57; padding: 8px 14px; background: #f7f4ed; }
+.owner-reply p.review-content { margin: 4px 0 0; }
+.report-review { display: block; margin: 6px 0 -8px; padding: 9px 0; font: inherit; font-size: .83rem; color: var(--muted); border: none; background: transparent; cursor: pointer; }
+.report-review:hover { text-decoration: underline; }
+#report-dialog .contact-heading h2 { font-size: 1.45rem; }
+:is(#hr-widget, #hr-modal) .hotel-card:not(.map) .hotel-info__title { flex-wrap: wrap; gap: 5px 12px; }
+:is(#hr-widget, #hr-modal) .flat-rating {
+    color: #795121;
+    background: #faf2e2;
+    border-radius: 7px;
+    padding: 3px 7px;
+    font: 650 13px/18px system-ui, sans-serif;
+    white-space: nowrap;
+}
+#hr-modal .flat-reviews {
+    margin-block: 22px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, sans-serif;
+}
+#hr-modal .flat-reviews h3 { margin: 0 0 8px; font: 700 20px/1.25 var(--heading); }
+#hr-modal .flat-reviews .review { margin-block: 10px; padding: 14px; }
+#hr-modal .flat-reviews .review-author { font: 650 16px/1.35 system-ui, sans-serif; }
+#hr-modal .flat-reviews > a {
+    display: inline-block;
+    margin-right: 20px;
+    padding-block: 10px;
+    font-weight: 600;
+    color: var(--navy);
+    text-underline-offset: 3px;
+}
+@media (max-width: 800px) {
+    .host-card, .reviews-layout { grid-template-columns: minmax(0, 1fr); }
+    .host-card .contact-actions { grid-area: auto; display: flex; }
+    .host-identity img { width: 48px; height: 48px; }
+}
+@media (max-width: 500px) {
+    .host-card .contact-actions .button { width: 100%; }
+    .review-form { scroll-margin-block: 12px 80px; }
+    .review-tools, .form-field select { min-width: 0; }
+}
 .reviews-status { margin: 0 0 14px; color: var(--muted); }
 .reviews-container { display: grid; gap: 12px; }
 .review { overflow-wrap: anywhere; }
@@ -834,7 +912,7 @@ html:has(.contact-dialog[open]) { overflow: hidden; }
 .form-field textarea { resize: vertical; }
 .review-status { margin: 12px 0 0; font-size: .9rem; }
 .review-status:empty { display: none; }
-.review-status.text-danger, .reviews-status.text-danger { color: #a12928; }
+.review-status.text-danger, .reviews-status.text-danger, #invitation-status.text-danger { color: #a12928; }
 
 .site-footer {
     background: var(--navy);

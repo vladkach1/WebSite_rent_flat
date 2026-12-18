@@ -4,7 +4,7 @@ dialog.setAttribute('aria-labelledby', 'contact-title');
 dialog.innerHTML = `
   <div class="contact-panel">
     <div class="contact-heading">
-      <h2 id="contact-title">Как вам удобнее?</h2>
+      <h2 id="contact-title">Связаться с владельцем</h2>
       <button type="button" class="contact-close" aria-label="Закрыть">×</button>
     </div>
     <a class="contact-option" href="https://max.ru/u/f9LHodD0cOIvoSHazfxsOThUctEr0We9afsKjg6Q_576GYKLmIl36GZqSH8" target="_blank" rel="noopener">
