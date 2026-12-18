@@ -65,7 +65,7 @@ export async function requestReviews(path, body) {
 const listeners = new Set();
 let events;
 function connect() {
-  if (events || !window.EventSource) return;
+  if (events || !window.EventSource || document.documentElement.hasAttribute('data-offline')) return;
   events = new EventSource('api/reviews/events');
   for (const type of ['snapshot', 'review']) {
     events.addEventListener(type, event => {
@@ -88,6 +88,7 @@ export function watchReviews(callback) {
 
 // Начальный запрос работает также при отключённой потоковой передаче у хостера.
 export function followReviews(onPage, onReview, onFailure) {
+  if (document.documentElement.hasAttribute('data-offline')) return;
   let received = false;
   const snapshot = page => {
     received = true;

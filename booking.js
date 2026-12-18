@@ -85,23 +85,27 @@ function showFallback() {
     : 'Каталог пока недоступен. Обновите страницу или свяжитесь с нами.');
 }
 
-const timeout = setTimeout(showFallback, 8_000);
-const observer = new MutationObserver(() => {
-  if (!mount.firstElementChild) return;
-  clearTimeout(timeout);
-  observer.disconnect();
-  showStatus('');
-});
+async function loadWidget() {
+  const timeout = setTimeout(showFallback, 8_000);
+  const observer = new MutationObserver(() => {
+    if (!mount.firstElementChild) return;
+    clearTimeout(timeout);
+    observer.disconnect();
+    showStatus('');
+  });
 
-showStatus(search ? 'Загружаем поиск по датам…' : 'Загружаем каталог…');
-observer.observe(mount, { childList: true });
+  showStatus(search ? 'Загружаем поиск по датам…' : 'Загружаем каталог…');
+  observer.observe(mount, { childList: true });
 
-try {
-  await import('https://homereserve.ru/widget.js');
-  const method = search ? 'initWidgetSearch' : 'initWidgetList';
-  await window.homereserve[method]({ token: bookingToken, navigation: true });
-} catch {
-  clearTimeout(timeout);
-  observer.disconnect();
-  showFallback();
+  try {
+    await import('https://homereserve.ru/widget.js');
+    const method = search ? 'initWidgetSearch' : 'initWidgetList';
+    await window.homereserve[method]({ token: bookingToken, navigation: true });
+  } catch {
+    clearTimeout(timeout);
+    observer.disconnect();
+    showFallback();
+  }
 }
+
+if (!document.documentElement.hasAttribute('data-offline')) await loadWidget();

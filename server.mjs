@@ -28,13 +28,15 @@ const summary = db.prepare(`SELECT COUNT(*) AS count, AVG(rating) AS average, CO
   FROM reviews WHERE ${filters}`);
 
 const clients = new Set();
-const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'stay.js', 'booking-options.js', 'contact.js', 'review-ui.js', 'reviews.js', 'review-preview.js']);
+const publicScripts = new Set(['apartment-history.js', 'booking.js', 'booking-calendar.js', 'stay.js', 'booking-options.js', 'contact.js', 'review-ui.js', 'reviews.js', 'review-preview.js', 'pwa.js', 'sw.js']);
 const mimeTypes = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   jpeg: 'image/jpeg',
   svg: 'image/svg+xml',
+  png: 'image/png',
+  webmanifest: 'application/manifest+json; charset=utf-8',
 };
 
 function json(response, status, data) {
@@ -194,6 +196,7 @@ async function servePage(request, response, pathname) {
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   const extension = name.split('.').at(-1);
   const publicFile = /^[a-z\d_-]+\.(?:html|css|jpeg|svg)$/i.test(name)
+    || /^doma-(?:180|192|512|maskable)\.png$/.test(name) || name === 'app.webmanifest'
     || publicScripts.has(name);
   if (!publicFile) {
     response.writeHead(404).end();
@@ -201,6 +204,7 @@ async function servePage(request, response, pathname) {
   }
 
   const contents = await readFile(resolve(root, name));
+  if (name === 'sw.js' || name === 'app.webmanifest') response.setHeader('Cache-Control', 'no-cache');
   response.writeHead(200, {
     'Content-Type': mimeTypes[extension.toLowerCase()],
     'Content-Length': contents.length,

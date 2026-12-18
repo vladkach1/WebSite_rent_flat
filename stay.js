@@ -95,6 +95,7 @@ export async function widgetData(method, data) {
 // Сохранённые квартиры и подсказки используют один ответ для одних дат.
 const searches = new Map();
 export function apartments(trip) {
+  if (globalThis.document?.documentElement.hasAttribute('data-offline')) return Promise.resolve();
   const key = tripQuery(trip);
   const now = Date.now();
   for (const [id, entry] of searches) {

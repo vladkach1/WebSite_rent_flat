@@ -225,6 +225,88 @@ body {
     box-shadow: var(--shadow);
 }
 
+.install-panel, .connection-panel {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: clamp(18px, 3vw, 28px);
+}
+.install-panel {
+    position: relative;
+    margin-top: 26px;
+    padding-right: 56px;
+    background: linear-gradient(105deg, #fffefa, #f8edda);
+    border-color: #e6d7bd;
+}
+.install-panel img { flex: none; }
+.install-panel h2, .connection-panel h2, .local-flat h2 {
+    margin: 0;
+    font: 400 clamp(1.38rem, 2.8vw, 1.8rem)/1.16 var(--heading);
+}
+.install-panel p, .connection-panel p, .local-flat p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: .94rem;
+    max-width: 62ch;
+}
+.install-panel .button { margin-left: auto; flex-shrink: 0; }
+.dismiss-install {
+    position: absolute;
+    inset: 5px 5px auto auto;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: none;
+    font-size: 1.5rem;
+    color: var(--muted);
+    cursor: pointer;
+}
+.footer-install {
+    display: block;
+    background: none;
+    color: var(--cream);
+    font: 600 .85rem/1.35 system-ui, sans-serif;
+    padding: 8px 0;
+    margin-top: 4px;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+.install-brand { display: flex; align-items: center; gap: 12px; }
+.install-brand small { display: block; color: var(--muted); }
+.install-dialog details { border-bottom: 1px solid var(--line); }
+.install-dialog summary { cursor: pointer; font-weight: 650; padding: 9px 0; }
+.install-dialog ol { margin: 0 0 14px; padding-left: 22px; font-size: .94rem; }
+.install-dialog li + li { margin-top: 6px; }
+.install-dialog p { margin: 0; color: var(--muted); font-size: .86rem; }
+.connection-panel { border-left: 4px solid #ba8c57; margin-bottom: 20px; justify-content: space-between; }
+.connection-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.connection-actions button { background: none; border: 0; cursor: pointer; text-decoration: underline; padding-block: 10px; }
+.local-flat { padding: 20px; margin-bottom: 16px; }
+.history-address { margin: 6px 0 0; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.history-address:empty { display: none; }
+html:not([data-offline]) :is(.history-card-actions .offline-call, .local-flat) { display: none; }
+html[data-offline] :is(.widget-panel, .page-hero, .widget-help, .history-rate, .history-cover,
+    .history-card-actions a:not(.offline-call), .return-panel [data-continue], #hr-modal, .vanilla-calendar_to-input,
+    .vanilla-overlay.active, .booking-questions, .amenities, #home-reviews, .install-panel) { display: none !important; }
+html[data-offline-load] .reviews-layout { display: none; }
+html[data-offline], html[data-offline] body { overflow: auto !important; }
+html[data-offline] .mobile-nav { display: none; }
+@media (max-width: 767px) {
+    .connection-panel { align-items: stretch; flex-direction: column; }
+    .install-panel {
+        display: grid;
+        grid-template-columns: 44px 1fr;
+        padding: 18px;
+        gap: 12px;
+    }
+    .install-panel img { width: 44px; height: 44px; }
+    .install-panel > div { display: contents; }
+    .install-panel h2 { padding-right: 18px; font-size: 1.27rem; }
+    .install-panel p, .install-panel .button { grid-column: 1 / -1; margin: 0; }
+}
+
 .amenities,
 .home-reviews,
 .booking-questions,

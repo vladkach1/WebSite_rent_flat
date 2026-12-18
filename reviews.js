@@ -136,13 +136,18 @@ async function setupInvitation() {
   }
   fields.disabled = false;
 }
-setupInvitation();
+// При открытии сохранённой страницы оставляем приглашение в ссылке до проверки сервером.
+if (!document.documentElement.hasAttribute('data-offline')) setupInvitation();
 followReviews(page => load(page), review => stats ? addNew(review) : load(), () => {
   if (!stats) status(listStatus, 'Не удалось загрузить отзывы. Проверьте подключение и обновите страницу.', true);
 });
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (document.documentElement.hasAttribute('data-offline')) {
+    status(formStatus, 'Нет связи. Текст остался в форме, отправьте отзыв после подключения.', true);
+    return;
+  }
   if (fields.disabled) return;
   const values = new FormData(form);
   const payload = {

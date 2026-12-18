@@ -1,0 +1,49 @@
+{
+  "id": "./",
+  "name": "Дома на Дону",
+  "short_name": "Дома на Дону",
+  "lang": "ru",
+  "description": "Квартиры посуточно в Ростове-на-Дону. Прямое бронирование, избранное и связь с владельцем.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#10263e",
+  "background_color": "#f5f3ee",
+  "categories": [
+    "travel",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "doma-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "doma-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "doma-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Найти квартиру",
+      "url": "./booking.html#date-search"
+    },
+    {
+      "name": "Избранное",
+      "url": "./index.html?saved=1"
+    },
+    {
+      "name": "Связаться с владельцем",
+      "short_name": "Связаться",
+      "url": "./index.html?contact=1"
+    }
+  ]
+}

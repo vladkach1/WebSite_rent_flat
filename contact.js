@@ -36,3 +36,11 @@ dialog.querySelector('.contact-close').addEventListener('click', () => dialog.cl
 dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
 });
+
+// Быстрое действие с иконки приложения открывает только выбор способа связи.
+const url = new URL(location.href);
+if (url.searchParams.get('contact') === '1') {
+  url.searchParams.delete('contact');
+  history.replaceState(history.state, '', url);
+  dialog.showModal();
+}

@@ -4,10 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10263e">
+  <meta name="apple-mobile-web-app-title" content="Дома на Дону">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="doma-180.png">
   <meta name="description" content="Квартиры посуточно в Ростове-на-Дону. Проверьте свободные даты и стоимость проживания и забронируйте напрямую, без комиссии Авито.">
   <title>Квартиры посуточно в Ростове-на-Дону — Дома на Дону</title>
   <link rel="icon" type="image/svg+xml" href="doma.svg">
   <link rel="stylesheet" href="style.css">
+  <script type="module" src="pwa.js"></script>
   <script type="module" src="contact.js"></script>
   <script type="module" src="booking.js"></script>
   <script type="module" src="review-preview.js"></script>
@@ -86,6 +91,16 @@
       </div>
     </section>
 
+    <aside class="install-panel surface" aria-labelledby="install-title" hidden>
+      <img src="doma-192.png" alt="" width="58" height="58">
+      <div>
+        <h2 id="install-title">«Дома на Дону» на вашем экране</h2>
+        <p>Открывайте поиск в одно касание. Телефон владельца и избранное на этом устройстве будут под рукой даже без интернета.</p>
+      </div>
+      <button type="button" class="button button-primary" data-install>Как установить</button>
+      <button type="button" class="dismiss-install" aria-label="Скрыть предложение установки">×</button>
+    </aside>
+
     <section class="amenities" aria-labelledby="amenities-title">
       <h2 id="amenities-title">Что входит в проживание</h2>
       <ul class="amenities-grid">
@@ -153,6 +168,7 @@
       <div>
         <p class="footer-title"><img src="doma.svg" width="40" height="40" alt="">Дома на Дону</p>
         <p class="footer-city">Ростов-на-Дону</p>
+        <button type="button" class="footer-install" data-install hidden>Установить приложение</button>
       </div>
       <div class="footer-contacts" aria-label="Контакты">
         <a href="tel:+79061868978">+7 (906) 186-89-78</a>
